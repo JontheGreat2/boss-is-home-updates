@@ -18,7 +18,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
 <div id="inset"></div>
 <canvas id="game" width="484" height="264"></canvas>
 <script>
-const GAME_V = 16;
+const GAME_V = 17;
 'use strict';
 // ============================================================
 // THE BOSS IS HOME — data tables (balance lives here)
@@ -606,9 +606,9 @@ const SCRAPS = [
 
 const CHAPTER_SCENES = [
   { say:[['n','Evening. The kettle is on. The chair is warm.'], ['n','Then somebody kicks the door in.'], ['k','This is the place. It is on the map.'], ['b','Why is my house on a map?']] },
-  { say:[['n','They have found the stairs to the catacombs.'], ['b','Those are private. My grandmother is down there.'], ['b','Somebody is sending them. I want a name.']] },
+  { say:[['n','They have found the stairs to the catacombs.'], ['b','Those are private. My grandmother is down there.'], ['b','Somebody is drawing these maps. I want a name.']] },
   { say:[['n','Now they come in past the boiler.'], ['b','They all ask about a tower. I have none.'], ['b','Whose house is this supposed to be?']] },
-  { say:[['n','They have given up on being subtle.'], ['b','Two doors now. Neither of them has knocked.'], ['b','I only want to sit down.']] },
+  { say:[['n','They have found the front door at last.'], ['b','Two doors now. Nobody has knocked on either.'], ['b','I only want to sit down.']] },
   { say:[['n','The attic. Nobody has been up here for years.'], ['n','From the window you can see the whole lane.'], ['n','Number 9 has a tall black tower.'], ['b','Oh.']] },
 ];
 
@@ -616,27 +616,27 @@ const CHAPTER_SCENES = [
 const CHAMP_SCENES = {
   garrow: { before:[['w','Foul lord! Your reign of terror ends tonight!'], ['b','I have never reigned. I mostly garden.'], ['w','The map says otherwise.']],
     after:[['w','This is not the Tower of Dread?'], ['b','It is a cellar. You are lying in it.'], ['n','A scrap of map falls out of his helmet.']],
-    back:[['w','I have practised. I also brought a snack.']], beaten:[['w','Fine. It is a very nice cellar.']] },
+    back:[['w','I have practised. I also brought a snack.']], beaten:[['w','Fine. It is a very nice house.']] },
   vessa: { before:[['w','I have foreseen this evening.'], ['b','And how does it go?'], ['w','It was cloudy.']],
-    after:[['w','The ball said a tower. A big one.'], ['b','Do you see a tower?'], ['n','She uses her scrap of map as a bookmark.']],
+    after:[['w','The ball said a tower. A big one.'], ['b','Do you see a tower?'], ['n','A scrap of map slides out of her spell book.']],
     back:[['w','I foresaw losing. This time I looked away.']], beaten:[['w','I see a long rest ahead.']] },
   ambrose: { before:[['w','We come in peace, to destroy you.'], ['b','Those are two different visits.'], ['w','We only had one evening free.']],
     after:[['w','Forgive us. The map was very clear.'], ['b','Then show me the map.'], ['n','He tears off his piece. He looks relieved.']],
     back:[['w','I forgive you. My friends do not.']], beaten:[['w','I forgive you again. This is tiring.']] },
   holloway: { before:[['w','Open up, in the name of justice!'], ['b','It is open. You broke it.'], ['w','Then justice is already inside.']],
-    after:[['w','Number 6. It says so right here.'], ['b','This is number 6.'], ['w','So we were right?'], ['b','I am starting to wonder.']],
+    after:[['w','I followed the map to the letter.'], ['b','Where does it say this house?'], ['n','She points. She is still very sure.']],
     back:[['w','I checked the address. It is still you.']], beaten:[['w','I shall write a strongly worded letter.']] },
   thorne: { before:[['w','I never miss.'], ['b','You have missed the point.'], ['w','I get that a lot.']],
     after:[['w','I just shoot where the map says.'], ['b','And who makes the map?'], ['w','There is a mark in the corner.']],
     back:[['w','New arrows. Same address.']], beaten:[['w','Out of arrows. Out of ideas.']] },
-  cogg: { before:[['w','I make the maps. The map is not wrong.'], ['b','You printed the 9 upside down.'], ['w','Reprinting costs money. Removing you is cheaper.']],
+  cogg: { before:[['w','I make the maps. My maps are never wrong.'], ['b','The tower is at number 9. This is 6.'], ['w','Reprinting costs money. Removing you is cheaper.']],
     after:[['w','Four thousand copies. Do you know what paper costs?'], ['b','Do you know what doors cost?'], ['n','He hands you the printing block.']] },
 };
 
 // what you may do with a beaten champion
 const FATE = { ask:'What do you do with them?',
   go: { label:'Let them go home', k:1 }, keep: { label:'Send them the bill', k:-1, eff:{ gold:35 } },
-  goReply:[['w','You are not at all like the map.']], keepReply:[['w','Four gold for the rug? That is robbery.']],
+  goReply:[['w','You are not at all like the map.']], keepReply:[['w','You are charging me for the rug?']],
   coggGo: { label:'Help him reprint', k:1, eff:{ xp:60 } }, coggKeep: { label:'Send him the bill', k:-1, eff:{ gold:60 } },
   coggGoReply:[['w','You would do that? After all this?'], ['b','I want it done properly.']], coggKeepReply:[['w','This is eleven pages long.'], ['b','There were a lot of doors.']] };
 
@@ -649,17 +649,17 @@ const EVENTS = [
     opts:[ { label:'Write back politely', k:1, eff:{ xp:40 }, reply:[['w','Lovely handwriting. We must have tea.']] },
            { label:'Ignore her loudly', k:-1, eff:{ dread:1 }, reply:[['n','You slam the shutters. It feels good.']] } ] },
   { id:'post1', n:10, who:'post', say:[['w','Four thousand maps to deliver. Lovely weather.'], ['b','Who sent them?'], ['w','Could not say. My feet hurt.']],
-    opts:[ { label:'Offer him a chair', k:1, eff:{ dread:1 }, reply:[['w','They come at nine. You did not hear it.']] },
+    opts:[ { label:'Offer him a chair', k:1, eff:{ dread:1 }, reply:[['w','They come at nine. I never said that.']] },
            { label:'Lose his maps', k:-1, eff:{ forget:1 }, reply:[['w','They were in my bag a minute ago.']] } ] },
   { id:'pip2', n:14, need:'pip1:0', who:'pip', say:[['w','I got promoted! I told them about you.'], ['w','I said you were polite. They were upset.']],
     opts:[ { label:'Congratulate Pip', k:1, eff:{ gold:20 }, reply:[['w','Here, for the door. I saved up.']] },
-           { label:'Ask what they plan', k:-1, eff:{ dread:1 }, reply:[['w','I really should not say. The left side.']] } ] },
+           { label:'Ask what they plan', k:-1, eff:{ dread:1 }, reply:[['w','I really should not say. After supper.']] } ] },
   { id:'pip2b', n:14, need:'pip1:1', who:'pip', say:[['w','I walked home last time. It rained.'], ['w','I would like my bus money back.']],
     opts:[ { label:'Give it back', k:1, eff:{ gold:-15, xp:40 }, reply:[['w','Thank you. I shall take the bus.']] },
            { label:'What bus money?', k:-1, eff:{}, reply:[['w','I am writing this down.']] } ] },
-  { id:'mor2', n:16, who:'morrow', say:[['w','I get no visitors at all these days.'], ['w','My tower can be seen from everywhere.'], ['b','How odd.']],
+  { id:'mor2', n:16, who:'morrow', say:[['w','I get no visitors at all these days.'], ['w','I leave the gate open and light the skulls.'], ['b','How odd.']],
     opts:[ { label:'Invite her round', k:1, eff:{ fewer:1 }, reply:[['n','One hero meets her on the path. He leaves.']] },
-           { label:'Sell her umbrella', k:-1, eff:{ gold:30 }, reply:[['w','I had an umbrella when I came in.']] } ] },
+           { label:'Sell off her umbrella', k:-1, eff:{ gold:30 }, reply:[['w','I had an umbrella when I came in.']] } ] },
   { id:'post2', n:20, who:'post', say:[['w','The map people want your house measured.'], ['w','For accuracy, they say.'], ['b','Now they care about accuracy.']],
     opts:[ { label:'Hold the tape', k:1, eff:{ xp:60 }, reply:[['w','Forty steps, one armchair. Very tidy.']] },
            { label:'Give wrong numbers', k:-1, eff:{ forget:1 }, reply:[['w','Nine cellars? I will write nine.']] } ] },
@@ -667,9 +667,9 @@ const EVENTS = [
     opts:[ { label:'Give good advice', k:1, eff:{ xp:60 }, reply:[['w','Knock first. Got it. Nobody ever knocks.']] },
            { label:'Give bad advice', k:-1, eff:{ fewer:1 }, reply:[['w','The bridge at midnight? Sounds sensible.']] } ] },
   { id:'mor3', n:25, who:'morrow', say:[['w','I can see the queue from my tower.'], ['w','I believe those people are for me.'], ['b','I believe so too.']],
-    opts:[ { label:'Promise to sort it out', k:1, eff:{ dread:1 }, reply:[['w','Do. I have baked for four thousand.']] },
-           { label:'Charge her for the wait', k:-1, eff:{ gold:35 }, reply:[['w','Parking? They came on foot.']] } ] },
-  { id:'post3', n:28, who:'post', say:[['w','Old Cogg is coming himself. Tomorrow.'], ['w','He makes the maps. He sounds cross.'], ['b','He sounds cross.']],
+    opts:[ { label:'Promise to sort it out', k:1, eff:{ dread:1 }, reply:[['w','Please do. I have baked far too much.']] },
+           { label:'Charge her for parking', k:-1, eff:{ gold:35 }, reply:[['w','Parking? They came on foot.']] } ] },
+  { id:'post3', n:28, who:'post', say:[['w','Old Cogg is coming himself. Tomorrow.'], ['w','He makes the maps. He sounds cross.'], ['b','Good. So am I.']],
     opts:[ { label:'Thank him for the warning', k:1, eff:{ dread:1 }, reply:[['w','You have been the best door on my round.']] },
            { label:'Post Cogg a bill', k:-1, eff:{ gold:40 }, reply:[['w','That will need more stamps.']] } ] },
 ];
