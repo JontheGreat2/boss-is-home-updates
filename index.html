@@ -18,7 +18,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
 <div id="inset"></div>
 <canvas id="game" width="484" height="264"></canvas>
 <script>
-const GAME_V = 10;
+const GAME_V = 11;
 'use strict';
 // ============================================================
 // THE BOSS IS HOME — data tables (balance lives here)
@@ -3006,34 +3006,8 @@ const TOPS = {
         q(z, c - w - 1, 1, w * 2 + 2, INK); q(z, c - w, 1, w * 2, col); if (k - o >= 4 && k < 12) q(z, c - w, 1, w, BONE);
       }
     },
-    1: (q, x, i, t, m, f) => {      // a doormat over the plate; it is flung aside while they jab. Trim and tips follow the final
-      const trim = [RED, ORANGE, BLUE][f], tip = f === 1 ? ORANGE : BONE, side = f === 1 ? BROWN : MIST;
-      if (i >= 1 && i <= 3) { q(3, 37, 42, 10, INK); q(4, 38, 40, 8, BROWN); q(4, 38, 40, 2, trim); q(4, 44, 40, 2, WINE); for (let k = 0; k < 4; k++) q(9 + k * 9, 41, 5, 1, GOLD); return; }
-      for (let k = 0; k < 10; k++) { q(5 + k * 4, 7, 2, 3, trim); q(5 + k * 4, 39, 2, 3, trim); }
-      q(3, 9, 42, 31, INK); q(4, 10, 40, 29, BROWN); q(4, 38, 40, 1, WINE); q(6, 12, 36, 2, trim); q(6, 35, 36, 2, trim); q(6, 12, 2, 25, trim); q(40, 12, 2, 25, trim);
-      ['1.1.1.1', '1.1...1', '111.1.1', '1.1.1..', '1.1.1.1'].forEach((r, y) => { for (let k = 0; k < r.length; k++) if (r[k] === '1') q(14 + k * 3, 17 + y * 3, 3, 3, GOLD); });   // Hi!
-      for (const [a, b] of [[35, 13], [9, 28], [36, 28]]) { q(a - 1, b + 2, 6, 6, INK); q(a, b, 4, 3, INK); q(a + 1, b, 2, 3, tip); q(a, b + 3, 4, 4, tip); q(a + 3, b + 3, 1, 4, side); if (!f) q(a, b + 4, 2, 2, RED); }   // tips come through
-    },
-    2: (q, x, i) => {      // a big boot on a spring, for showing people out; it kicks up as the spikes jab
-      const up = i >= 1 && i <= 3 ? 3 : 0, C = { 1: INK, G: GOLD, O: ORANGE, B: BROWN, W: WINE, N: NIGHT, S: MIST };
-      q(13, 36, 22, 11, INK); for (let k = 0; k < 4 + (up ? 2 : 0); k++) { q(15, 45 - k * 2, 18, 1, k & 1 ? MIST : BONE); q(14 + (k & 1) * 19, 44 - k * 2, 1, 2, DUSK); } if (up) { q(13, 32, 1, 5, INK); q(34, 32, 1, 5, INK); }
-      BOOT.forEach((r, y) => { for (let k = 0; k < r.length; k++) if (C[r[k]] != null) q(1 + k * 2, y * 2 - up + 3, 2, 2, C[r[k]]); });
-      for (let y = 0; y < 4; y++) q(17, 14 + y * 4 - up, 8, 1, BONE);      // laces
-    },
   },
   vent: {
-    0: (q) => {      // a red gas bottle strapped along the top, with its valve and hose
-      q(4, 1, 31, 13, INK); q(5, 2, 28, 11, RED); q(5, 3, 28, 2, ORANGE); q(5, 10, 28, 3, WINE); q(3, 3, 2, 9, INK); q(4, 4, 1, 7, WINE);
-      for (const a of [10, 25]) { q(a, 1, 4, 13, INK); q(a + 1, 1, 2, 13, MIST); }
-      q(16, 5, 7, 5, GOLD); q(19, 5, 1, 3, INK); q(18, 7, 3, 2, INK); q(17, 8, 1, 1, INK); q(21, 8, 1, 1, INK);
-      q(33, 4, 6, 7, INK); q(34, 5, 4, 5, GOLD); q(35, 1, 3, 4, INK); q(36, 2, 1, 3, BONE); q(36, 9, 5, 7, INK); q(37, 9, 3, 6, SLATE); q(37, 9, 1, 6, MIST); q(10, 14, 4, 1, INK); q(25, 14, 4, 1, INK);
-    },
-    1: (q, x, i) => {      // hearth bellows: two boards with handles, thick canvas folds, a brass nozzle; they close when it blows
-      const shut = i >= 3 && i <= 5, cy = 36, H = k => Math.round((shut ? 6 : 11) - k * (shut ? 0.12 : 0.38));
-      for (let k = 0; k < 22; k++) { const h = H(k), c = k % 6; q(10 + k, cy - h - 1, 1, h * 2 + 2, INK); q(10 + k, cy - h, 1, h * 2, c === 5 ? INK : c === 0 ? BONE : c < 3 ? MIST : DUSK); q(10 + k, cy - h, 1, 3, k < 21 ? BROWN : INK); q(10 + k, cy - h, 1, 1, ORANGE); q(10 + k, cy + h - 3, 1, 3, BROWN); }
-      const h = H(0); q(9, cy - h + 2, 1, h * 2 - 4, INK); for (const y of [cy - h - 1, cy + h - 4]) { q(0, y, 11, 5, INK); q(1, y + 1, 10, 3, BROWN); q(1, y + 1, 10, 1, ORANGE); q(1, y + 1, 2, 3, GOLD); }
-      q(31, cy - 5, 5, 10, INK); q(32, cy - 4, 3, 8, WINE); q(35, cy - 3, 8, 6, INK); q(35, cy - 2, 7, 2, GOLD); q(35, cy, 7, 2, ORANGE); q(41, cy - 4, 3, 8, INK); q(42, cy - 3, 1, 6, BONE);
-    },
     2: (q, x, i) => {      // two more nozzles, so all four sides burn
       const lit = i >= 3 && i <= 5;
       for (let k = 0; k < 11; k++) { const w = 4 + k; q(24 - w - 1, 5 + k, w * 2 + 2, 1, INK); q(24 - w, 5 + k, w * 2, 1, k % 4 === 3 ? MIST : k > 5 ? SLATE : DUSK); q(24 - w - 1, 42 - k, w * 2 + 2, 1, INK); q(24 - w, 42 - k, w * 2, 1, k % 4 === 3 ? MIST : k > 5 ? SLATE : DUSK); }
@@ -3042,21 +3016,6 @@ const TOPS = {
     },
   },
   coil: {
-    0: (q, x, i) => {      // a warning sign, for legal reasons
-      for (let k = 0; k < 19; k++) { const w = Math.floor(k * 0.75) + 2; q(24 - w - 1, 18 + k, w * 2 + 2, 1, INK); q(24 - w, 18 + k, w * 2, 1, k > 16 ? ORANGE : GOLD); } q(8, 37, 32, 1, INK);
-      q(24, 22, 3, 3, INK); q(22, 25, 4, 3, INK); q(21, 28, 7, 2, INK); q(23, 30, 4, 2, INK); q(22, 32, 2, 2, INK);
-      if (i >= 3) for (const [a, b] of [[7, 20], [10, 18], [13, 20], [33, 20], [36, 18], [39, 20]]) q(a, b, 3, 2, BONE);
-    },
-    1: (q0) => {      // a horseshoe magnet hung on the front
-      const q = (a, b, w, h, c) => q0(a, b - 8, w, h, c);
-      q(12, 25, 24, 22, INK); q(15, 24, 18, 1, INK); q(14, 25, 20, 2, INK); q(13, 29, 7, 17, RED); q(28, 29, 7, 17, RED); q(15, 26, 18, 7, RED); q(15, 26, 18, 2, ORANGE); q(13, 28, 2, 11, ORANGE); q(33, 28, 2, 11, WINE); q(18, 33, 2, 6, WINE);
-      q(20, 33, 8, 1, INK); q(19, 33, 1, 15, INK); q(28, 33, 1, 15, INK); q(13, 39, 7, 8, BONE); q(28, 39, 7, 8, BONE); q(18, 39, 2, 8, MIST); q(33, 39, 2, 8, MIST); q(12, 47, 24, 1, INK);
-    },
-    2: (q0, x, i) => {      // a fat battery wired to the foot, clear of the level marks
-      const q = (a, b, w, h, c) => q0(a - 4, b - 7, w, h, c);
-      q(12, 31, 25, 17, INK); q(13, 34, 23, 13, MOSS); q(13, 34, 23, 2, GREEN); q(13, 34, 2, 13, GREEN); q(13, 44, 23, 3, SLATE); q(16, 31, 5, 3, MIST); q(28, 31, 5, 3, GOLD);
-      q(16, 39, 5, 2, BONE); q(28, 39, 5, 2, GOLD); q(28, 39, 6, 2, GOLD); q(30, 37, 2, 6, GOLD); q(22, 36, 5, 8, INK); if (i < 3) for (let k = 0; k <= i; k++) q(23, 41 - k * 2, 3, 1, GOLD); else q(23, 37, 3, 6, BONE);
-    },
   },
   slime: {
     0: (q, x, i, t, m) => {      // a slice of lemon stuck in its head, dripping
@@ -3082,12 +3041,29 @@ function hedgeTips(open) {      // the hedge's long spikes alone, to go over its
 }
 const topOf = v => v && v[1] === 'm' ? v[0] : '';
 function bodyTop([w, s]) { for (let y = 0; y < s.length / w; y++) { let a = -1, b = -1; for (let x = 0; x < w; x++) if (s[y * w + x] !== '.') { if (a < 0) a = x; b = x; } if (b - a >= 12) return [y - 22, Math.round((a + b) / 2) - 20]; } return [40, 36]; }   // first broad row of a monster, and its middle
+// props throw a two-pixel shadow on whatever part of the trap they stand on
+const SHADOW = [INK, INK, NIGHT, SLATE, DUSK, MIST, INK, WINE, BROWN, ORANGE, NIGHT, MOSS, NIGHT, NAVY, NIGHT, WINE], SHADE32 = new Map();
+// A trap picture held in memory: q draws and remembers where, x can only rub out, done() adds the shadow and puts it back.
+function board(c) {
+  if (!SHADE32.size) PAL32.forEach((v, k) => SHADE32.set(v, PAL32[SHADOW[k]]));
+  const w = c.width, h = c.height, ctx = c.getContext('2d'), d = ctx.getImageData(0, 0, w, h), B = new Uint32Array(d.data.buffer), M = new Uint8Array(w * h);
+  const fill = (a, b, cw, ch, v, m) => { const x0 = Math.max(0, Math.round(a)), x1 = Math.min(w, Math.round(a + cw)), y1 = Math.min(h, Math.round(b + ch)); for (let y = Math.max(0, Math.round(b)); y < y1; y++) for (let x = x0; x < x1; x++) { const k = y * w + x; B[k] = v; M[k] = m; } };
+  return { q: (a, b, cw, ch, col) => fill(a, b, cw, ch, PAL32[col], 1), x: { clearRect: (a, b, cw, ch) => fill(a, b, cw, ch, 0, 0), wipe: (a, b, cw, ch, sx, sy) => fill(a, b, cw, ch, B[sy * w + sx], 0), spark: (a, b, cw, ch, col) => fill(a, b, cw, ch, PAL32[col], 0),
+    dim: () => { for (let k = 0; k < B.length; k++) { const v = SHADE32.get(B[k]); if (v != null) B[k] = v; } } },
+  relight(turns) {      // a square plate about to be turned: borrow each edge from where it will end up
+    const O = B.slice(), S = new Set([[12, 2], [12, 45], [2, 12], [45, 12], [12, 44], [44, 12], [8, 8]].map(([a, b]) => O[b * w + a])); S.delete(PAL32[INK]);
+    for (let b = 0; b < h; b++) for (let a = 0; a < w; a++) { if (Math.min(a, b, w - 1 - a, h - 1 - b) > 5) continue; let x = a, y = b; for (let t = 0; t < turns; t++) [x, y] = [w - 1 - y, x]; const p = O[b * w + a], v = O[y * w + x]; if (S.has(p) && S.has(v)) B[b * w + a] = v; } }, done(shadow) {
+    if (shadow) { const O = B.slice(), [lx, ly] = sun(), sx = lx < 0 ? 1 : -1, sy = ly < 0 ? 1 : -1, prop = (a, b) => a >= 0 && b >= 0 && a < w && b < h && M[b * w + a];
+      for (let b = 0; b < h; b++) for (let a = 0; a < w; a++) { const k = b * w + a; if (M[k] || !(O[k] >>> 24)) continue; if (prop(a - sx, b - sy) || prop(a - sx * 2, b - sy * 2) || prop(a, b - sy * 2)) { const v = SHADE32.get(O[k]); if (v != null) B[k] = v; } } }
+    ctx.putImageData(d, 0, 0); return c; } };
+}
 function trapLook(name, i, dir, v) {
   const clip = ART.clips[name], ex = topOf(v), top = ex && TOPS[name.startsWith('icebox') ? 'icebox' : name];
   if (top) {
-    const k = 'top' + name + i + v + (dir || 0); if (FRAMES[k]) return FRAMES[k];
-    if (dir) { const a = trapLook(name, i, dir - 1, v), n = a.width, c = mkCanvas(n, n), x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.translate(n, 0); x.rotate(Math.PI / 2); x.drawImage(a, 0, 0); c.ox = c.oy = 0; return (FRAMES[k] = c); }
-    const a = trapLook(name, i, 0, topBase(name, v)), g = name === 'spikes' && ex === '0' ? 8 : 0, c = mkCanvas(a.width + g * 2, a.height + g * 2), x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(a, g, g); c.ox = (a.ox || 0) + g; c.oy = (a.oy || 0) + g; top[ex](pen(x, g, g), x, i, name === 'pusher' ? edgeOf(clip.frames[i]) : name.startsWith('icebox') ? ICEBOX[name] : 0, 0, +v[0]);
+    const k = 'top' + name + i + v + (dir || 0) + 'a' + ANIM + 'l' + LIT; if (FRAMES[k]) return FRAMES[k];
+    if (dir) { LIT = dir; const a = trapLook(name, i, 0, v), n = a.width, c = mkCanvas(n, n), x = c.getContext('2d'); LIT = 0; x.imageSmoothingEnabled = false; for (let d = 0; d < dir; d++) { x.translate([n, n, 0][0], 0); x.rotate(Math.PI / 2); } x.drawImage(a, 0, 0); c.ox = c.oy = 0; return (FRAMES[k] = c); }
+    const a = trapLook(name, i, 0, topBase(name, v)), g = name === 'spikes' && ex === '0' ? 8 : 0, c = mkCanvas(a.width + g * 2, a.height + g * 2), x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(a, g, g); c.ox = (a.ox || 0) + g; c.oy = (a.oy || 0) + g; const W = board(c); if (LIT && name === 'vent') W.relight(LIT); top[ex](g ? (l, t, w, h, col) => W.q(l + g, t + g, w, h, col) : W.q, W.x, i, name === 'pusher' ? edgeOf(clip.frames[i]) : name.startsWith('icebox') ? ICEBOX[name] : 0, 0, +v[0]);
+    W.done(!g);
     return (FRAMES[k] = c);
   }
   if (!v || !LOOK[name] || !LOOK[name][v]) return clip ? trapImg(name, i, dir) : SI[name];
@@ -3120,167 +3096,66 @@ const COIN = ['.111.', '1GBG1', '1GGO1', '1OOO1', '.111.'];
 const MINISPIDER = ['1..1.1..1', '.1.1.1.1.', '..11111..', '111GRG111', '..1RRR1..', '.1.111.1.', '1..1.1..1'];
 const NOTE = ['...1111111', '...1GGGGG1', '...1GG11G1', '...1G1.1G1', '...1G1.1G1', '.111G111G1', '1GGGG1GGG1', '1GGGG1GGG1', '1GGGG1GGG1', '.1111.111.'];
 // Which picture lies underneath. Most keep the final they grew from; these start cleaner so no scraps show through.
-const TOP_BASE = { pusher0: '', pusher1: '', pusher2: '', oil2: '', keg1: 'L1', keg2: 'L1', icebox0: 'bare', icebox2: '', lamp0: '', bat1: 'bare', ghost0: 'bare' };
+const TOP_BASE = { pusher0: '', pusher1: '', pusher2: '', web2: '', oil1: '', oil2: '', keg1: 'L1', keg2: 'L1', icebox0: 'bare', icebox2: '', lamp0: '', lamp2: '', bat1: 'bare', ghost0: 'bare' };
 LOOK.bat.bare = { c: LOOK.bat[1].c }; LOOK.ghost.bare = { c: LOOK.ghost[0].c }; for (const n in ICEBOX) LOOK[n].bare = { c: LOOK[n][0].c };
 function topBase(name, v) { const b = TOP_BASE[(name.startsWith('icebox') ? 'icebox' : name) + v[0]]; return b == null ? v[0] : b; }
 function spire(q, x, y, w, h, c, hi, lo) { const a = w >> 1; for (let k = 0; k < h; k++) { const u = Math.max(1, Math.min(a, Math.ceil((k + 1) * 0.6))); q(x - u - 1, y + k, u * 2 + 2, 1, INK); q(x - u, y + k, u * 2, 1, c); q(x - u, y + k, u, 1, hi); if (u > 2) q(x + u - 1, y + k, 1, 1, lo); } q(x - 1, y - 1, 2, 1, INK); q(x - a - 1, y + h, a * 2 + 2, 1, INK); }
 function limb(q, P, c, hi, dot) { for (const [x, y, r] of P) disc(q, x, y, r + 1, r + 1, INK); for (const [x, y, r] of P) disc(q, x, y, r, r, c); for (const [x, y, r] of P) q(x - r + 1, y - 1, 1, 2, hi); P.forEach(([x, y, r], k) => { if (dot && k % 4 === 1 && r > 1) q(x + 1, y, 2, 2, dot); }); }
 Object.assign(TOPS, {
   wall: {
-    0: (q) => {      // a little gatehouse, flag up
-      crate(q, 7, 9, 34, 37, DUSK, MIST, SLATE); for (const x of [6, 16, 26, 36]) crate(q, x, 5, 6, 6, DUSK, BONE, SLATE);
-      for (const y of [17, 26, 35]) q(8, y, 32, 1, SLATE); for (const [x, y] of [[15, 12], [32, 12], [11, 27], [37, 27], [11, 36], [37, 36]]) q(x, y, 1, 5, SLATE);
-      for (const x of [11, 32]) { q(x - 1, 14, 7, 13, INK); q(x, 15, 5, 11, NIGHT); q(x + 2, 16, 1, 9, GOLD); q(x, 20, 5, 1, GOLD); }
-      disc(q, 24, 32, 9, 8, INK); q(15, 32, 18, 15, INK); disc(q, 24, 32, 8, 7, NIGHT); q(16, 32, 16, 14, NIGHT); for (let k = 0; k < 4; k++) q(18 + k * 4, 27, 1, 19, MIST); for (const y of [31, 37, 43]) q(16, y, 16, 1, MIST);
-      q(22, 1, 2, 12, INK); q(23, 1, 1, 12, BONE); q(24, 1, 12, 9, INK); q(24, 2, 11, 6, RED); q(24, 6, 11, 2, WINE); q(28, 3, 3, 3, GOLD);
-    },
-    1: (q) => {      // boulders waiting for a push
-      orb(q, 12, 11, 9, 8, DUSK, BONE, SLATE); orb(q, 35, 12, 10, 9, MIST, BONE, DUSK); orb(q, 23, 20, 11, 10, DUSK, MIST, SLATE); orb(q, 9, 27, 7, 6, MIST, BONE, DUSK); orb(q, 39, 29, 7, 6, DUSK, MIST, SLATE);
-      for (const [x, y] of [[22, 18], [23, 19], [23, 20], [24, 21], [25, 21], [25, 22], [34, 11], [35, 12], [35, 13], [36, 14], [11, 11], [12, 12], [12, 13]]) q(x, y, 1, 1, INK);
-      for (const [x, y] of [[15, 38], [30, 41], [23, 36]]) { q(x - 1, y - 1, 5, 5, INK); q(x, y, 3, 3, DUSK); q(x, y, 2, 1, BONE); }
-    },
-    2: (q, x, i) => {      // a cauldron, tipped over the edge
-      for (const a of [9, 17, 25]) blaze(q, a, 39, 4, 11 + (a + i) % 3, i + a);
-      disc(q, 20, 17, 17, 13, INK); disc(q, 20, 17, 16, 12, DUSK); disc(q, 18, 15, 13, 9, MIST); disc(q, 21, 18, 13, 9, DUSK); q(8, 12, 3, 7, BONE); q(10, 20, 2, 3, BONE); q(12, 26, 16, 2, SLATE);
-      q(2, 3, 37, 9, INK); q(3, 4, 35, 7, MIST); q(3, 4, 35, 1, BONE); q(6, 6, 32, 4, RED); q(6, 6, 32, 3, ORANGE); q(9, 6, 20, 1, GOLD);
-      q(31, 5, 15, 42, INK); q(30, 6, 5, 4, ORANGE); q(32, 6, 13, 40, ORANGE); q(33, 6, 6, 38, GOLD); q(43, 9, 2, 36, RED); q(35, 10 + (i * 7) % 28, 2, 6, BONE); q(40, 8 + (i * 7 + 13) % 30, 1, 5, GOLD); q(32, 44, 3, 3, INK); q(39, 45, 3, 2, INK);
-    },
   },
   pusher: {
-    0: (q, x, i, e) => {      // a log with an iron ram's head
-      x.clearRect(22, 0, 26, 48); crate(q, 14, 16, Math.max(6, e - 28), 16, BROWN, ORANGE, WINE); for (const y of [21, 26]) q(16, y, Math.max(4, e - 31), 1, WINE); for (const a of [17, e - 20]) { q(a - 1, 14, 6, 20, INK); q(a, 15, 4, 18, DUSK); q(a, 15, 4, 2, BONE); q(a, 30, 4, 3, SLATE); }
-      const h = e - 13; q(h - 3, 14, 11, 20, INK); q(h - 2, 15, 9, 18, MIST); q(h - 2, 15, 9, 2, BONE); q(h - 2, 29, 9, 4, DUSK); q(h + 6, 18, 8, 12, INK); q(h + 6, 19, 7, 10, MIST); q(h + 6, 19, 7, 2, BONE); q(h + 6, 27, 7, 2, DUSK); q(h + 11, 21, 1, 2, INK); q(h + 11, 25, 1, 2, INK);
-      for (const y of [18, 27]) { q(h + 3, y, 4, 3, INK); q(h + 4, y + 1, 2, 1, RED); }
-      for (const s of [-1, 1]) { const C = [[0, 11, 5], [3, 14, 5], [7, 15, 4], [10, 13, 3], [10, 10, 2]]; for (const [a, b, r] of C) disc(q, h + a, 24 + s * b, r, r, INK); for (const [a, b, r] of C) disc(q, h + a, 24 + s * b, r - 1, r - 1, ORANGE); for (const [a, b, r] of C) q(h + a - 1, 24 + s * b - r + 1, Math.max(1, r - 1), 1, GOLD); for (const [a, b] of [[2, 15], [6, 18], [2, 10]]) q(h + a, 24 + s * b - 1, 1, 2, BROWN); }
-    },
-    1: (q, x, i, e) => {      // a long blue sleeve and a white glove: stop right there
-      x.clearRect(22, 0, 26, 48); const h = e - 14;
-      crate(q, 18, 15, Math.max(4, h - 20), 19, NAVY, BLUE, NIGHT); for (let a = 21; a < h - 6; a += 6) { q(a, 22, 4, 4, INK); q(a + 1, 23, 2, 2, GOLD); }
-      crate(q, h - 5, 12, 5, 24, BONE, BONE, MIST); q(h - 4, 22, 3, 3, GOLD);
-      q(h, 13, 9, 23, INK); q(h, 14, 8, 21, BONE); q(h, 31, 8, 4, MIST); for (let k = 0; k < 4; k++) { const y = 10 + k * 7, l = [5, 7, 7, 5][k]; q(h + 6, y, l + 2, 7, INK); q(h + 6, y + 1, l, 5, BONE); q(h + 6, y + 5, l, 1, MIST); }
-      q(h - 1, 36, 9, 8, INK); q(h, 35, 7, 8, BONE); q(h, 41, 6, 2, MIST); q(h + 2, 19, 1, 10, MIST); q(h + 4, 21, 1, 7, MIST);
-    },
-    2: (q, x, i, e) => {      // a whaling harpoon and its rope
-      x.clearRect(22, 0, 26, 48); disc(q, 12, 24, 13, 16, INK); orb(q, 12, 24, 11, 14, ORANGE, null, BROWN); for (let k = 0; k < 16; k++) { const y = 34 + Math.round(Math.sin(k * 0.45) * 3); q(14 + k, y - 1, 1, 4, INK); } for (let k = 0; k < 15; k++) q(14 + k, 34 + Math.round(Math.sin(k * 0.45) * 3), 1, 2, k & 1 ? GOLD : ORANGE); for (let k = 0; k < 6; k++) { q(3 + (k === 0 || k === 5 ? 2 : 0), 13 + k * 4, 17 - (k === 0 || k === 5 ? 4 : 0), 1, BROWN); q(5, 14 + k * 4, 6, 1, GOLD); } disc(q, 12, 24, 4, 5, INK); disc(q, 12, 24, 3, 4, SLATE); q(10, 21, 2, 2, BONE);
-      q(18, 21, e - 24, 7, INK); q(18, 22, e - 24, 5, MIST); q(18, 22, e - 24, 2, BONE); q(18, 26, e - 24, 1, DUSK); for (let a = 24; a < e - 12; a += 5) { q(a, 20, 2, 9, INK); q(a, 21, 1, 7, GOLD); }
-      for (let k = 0; k < 15; k++) { const w = Math.round((15 - k) * 0.85), a = e - 14 + k; q(a, 24 - w - 1, 1, w * 2 + 2, INK); q(a, 24 - w, 1, w * 2, MIST); q(a, 24 - w, 1, Math.max(1, w), BONE); if (k < 5 && w > 6) q(a, 21, 1, 6, k < 4 ? INK : MIST); }
-      for (const s of [-1, 1]) for (let k = 0; k < 6; k++) { const y = 24 + s * (12 - k) - (s < 0 ? 0 : 3); q(e - 18 + k, y - 1 + s * -1, 3, 5, INK); q(e - 18 + k, y - s, 2, 3, s < 0 ? BONE : MIST); }
-    },
   },
   pit: {
     0: (q, x, i) => {      // the bear
-      const blink = i === 2; for (const s of [-1, 1]) { orb(q, 24 + s * 11, 14, 5, 5, BROWN, ORANGE, WINE); disc(q, 24 + s * 11, 15, 2, 2, WINE); }
+      const blink = ANIM === 6; for (const s of [-1, 1]) { orb(q, 24 + s * 11, 14, 5, 5, BROWN, ORANGE, WINE); disc(q, 24 + s * 11, 15, 2, 2, WINE); }
       orb(q, 24, 24, 16, 13, BROWN, ORANGE, WINE); disc(q, 24, 30, 9, 7, INK); disc(q, 24, 30, 8, 6, ORANGE); disc(q, 23, 29, 6, 4, GOLD); q(20, 24, 8, 5, INK); q(21, 24, 3, 1, MIST);
       q(23, 29, 2, 3, INK); q(18, 32, 12, 5, INK); q(19, 33, 10, 3, RED); for (const a of [19, 22, 25, 28]) q(a, 32, 1, 2, BONE); q(20, 36, 1, 1, BONE); q(27, 36, 1, 1, BONE);
       for (const a of [13, 30]) { q(a, 18, 5, 5, INK); if (blink) q(a, 20, 5, 1, WINE); else { q(a + 1, 19, 3, 3, RED); q(a + 1, 19, 1, 1, BONE); } } for (let k = 0; k < 4; k++) { q(12 + k, 15 + k, 3, 1, INK); q(33 - k, 15 + k, 3, 1, INK); }
-      for (const a of [3, 34]) { q(a, 36, 11, 9, INK); q(a + 1, 37, 9, 6, BROWN); q(a + 1, 37, 9, 1, ORANGE); for (let k = 0; k < 3; k++) { q(a + 1 + k * 3, 42, 3, 5, INK); q(a + 2 + k * 3, 42, 1, 4, BONE); } }
-    },
-    1: (q, x, i) => {      // the floor gave up, and took the furniture along
-      q(0, 0, 48, 48, INK); for (const [ry, rx, c] of [[23, 23, BROWN], [20, 21, WINE], [17, 18, NIGHT]]) { disc(q, 24, 24, rx, ry, c); }
-      for (const [a, b, w, h] of [[1, 1, 14, 6], [17, 0, 12, 5], [33, 1, 14, 7], [0, 11, 5, 13], [43, 12, 5, 14], [0, 30, 6, 12], [42, 32, 6, 9], [3, 42, 13, 6], [19, 44, 10, 4]]) { q(a, b, w, h, INK); q(a, b, w - 1, h - 1, DUSK); q(a, b, w - 1, 1, MIST); q(a, b, 1, h - 1, MIST); }
-      disc(q, 24, 26, 14, 13, INK);
-      q(16, 11, 15, 16, INK); q(17, 12, 13, 13, RED); q(17, 12, 13, 2, ORANGE); for (const [a, b] of [[19, 16], [23, 16], [27, 16], [21, 20], [25, 20]]) q(a, b, 1, 1, WINE); q(13, 20, 7, 13, INK); q(14, 21, 5, 10, RED); q(14, 21, 5, 1, ORANGE); q(27, 20, 7, 13, INK); q(28, 21, 5, 10, WINE); q(28, 21, 5, 1, RED); q(19, 25, 9, 9, INK); q(19, 26, 9, 5, RED); q(19, 26, 9, 1, ORANGE); q(15, 32, 3, 4, BROWN); q(29, 32, 3, 4, BROWN);      // an armchair
-      for (const [a, b] of [[8, 14], [37, 20], [11, 36], [35, 38]]) { const y = b + (i % 3); q(a - 1, y - 1, 5, 5, INK); q(a, y, 3, 3, DUSK); q(a, y, 2, 1, BONE); }
-    },
-    2: (q, x, i) => {      // a steel slide with the washing still on it
-      q(7, 9, 34, 33, INK); q(9, 9, 30, 32, SLATE); for (let k = 0; k < 5; k++) q(12 + k, 10 + k * 7, 24 - k * 2, 2, DUSK); q(9, 9, 3, 32, MIST); q(9, 9, 1, 32, BONE); q(36, 9, 3, 32, MIST); q(38, 9, 1, 32, DUSK); q(12, 33, 24, 8, NIGHT);
-      const d = [0, 1, 2][i % 3];
-      q(10, 9 + d, 20, 8, INK); q(14, 9 + d, 12, 19, INK); q(11, 10 + d, 18, 5, BONE); q(15, 10 + d, 10, 17, BONE); q(24, 14 + d, 1, 13, MIST); q(17, 9 + d, 6, 3, INK); for (const y of [15, 19, 23]) q(15, y + d, 10, 2, BLUE); q(10, 16 + d, 5, 1, INK); q(25, 16 + d, 5, 1, INK); q(14, 17 + d, 1, 11, INK);
-      q(27, 18 + d, 10, 14, INK); q(28, 19 + d, 8, 12, RED); for (const y of [20, 24]) q(28, y + d, 8, 2, BONE); q(23, 28 + d, 14, 9, INK); q(24, 29 + d, 12, 7, RED); q(24, 29 + d, 4, 7, BONE); q(28, 34 + d, 8, 2, WINE); q(34, 19 + d, 2, 14, WINE);
-      q(1, 38, 46, 9, INK); q(2, 39, 44, 6, ORANGE); q(2, 39, 44, 1, GOLD); for (let k = 0; k < 11; k++) { q(3 + k * 4, 40, 2, 2, BROWN); q(5 + k * 4, 42, 2, 2, BROWN); }      // the wicker basket under it
+      for (const a of [3, 34]) { const t = ANIM === (a > 9 ? 2 : 3) ? -1 : 0; q(a, 36 + t, 11, 9, INK); q(a + 1, 37 + t, 9, 6, BROWN); q(a + 1, 37 + t, 9, 1, ORANGE); q(a + 1, 42 + t, 9, 1, WINE); for (let k = 0; k < 3; k++) { q(a + 1 + k * 3, 42 + t, 3, 5, INK); q(a + 2 + k * 3, 42 + t, 1, 4, BONE); } }
     },
   },
   web: {
-    0: (q, x, i) => {      // a box of matches, open
-      for (let k = 0; k < 4; k++) { const a = 12 + k * 7, h = [10, 14, 12, 9][k]; q(a - 1, 25 - h, 5, h + 2, INK); q(a, 26 - h, 3, h, BONE); q(a + 2, 26 - h, 1, h, MIST); q(a - 2, 20 - h, 7, 7, INK); q(a - 1, 21 - h, 5, 5, RED); q(a - 1, 21 - h, 2, 2, ORANGE); }
-      crate(q, 9, 22, 30, 19, RED, ORANGE, WINE); q(9, 22, 30, 3, INK); q(10, 22, 28, 2, BROWN); q(9, 35, 30, 4, BROWN); for (let k = 0; k < 15; k++) q(9 + k * 2, 35 + (k & 1) * 2, 1, 2, WINE); q(16, 27, 16, 7, GOLD); q(16, 33, 16, 1, ORANGE); blaze(q, 24, 32, 2, 5, 0);
-    },
-    1: (q, x, i) => {      // a big white sheet, pegged at the corners
-      for (let y = 0; y < 38; y++) { const l = 5 + Math.round(Math.sin(y * 0.35) * 1.4), r = 43 + Math.round(Math.sin(y * 0.35 + 2) * 1.4); q(l - 1, 5 + y, r - l + 2, 1, INK); q(l, 5 + y, r - l, 1, BONE); q(r - 3, 5 + y, 3, 1, MIST); if (y > 33) q(l, 5 + y, r - l, 1, MIST); }
-      q(6, 4, 36, 1, INK); for (let k = 0; k < 6; k++) { q(6 + k * 6, 43, 5, 2, INK); q(7 + k * 6, 42, 3, 2, MIST); }
-      for (const [a, h] of [[12, 15], [18, 24], [25, 18], [32, 26], [38, 14]]) { q(a, 7, 1, h, MIST); q(a + 1, 7, 1, h - 5, DUSK); }
-      
-      for (const a of [6, 21, 36]) { q(a - 1, 0, 6, 10, INK); q(a, 1, 4, 8, ORANGE); q(a, 1, 1, 8, GOLD); q(a + 2, 4, 1, 5, INK); }
-    },
-    2: (q, x, i) => {      // egg sacs, and the first ones out
-      orb(q, 7, 10, 6, 8, BONE, null, MIST); orb(q, 41, 13, 5, 7, BONE, null, MIST); orb(q, 8, 38, 6, 7, BONE, null, MIST); for (const [a, b] of [[4, 8], [39, 11], [5, 36]]) { q(a, b, 6, 1, DUSK); q(a, b + 4, 6, 1, DUSK); q(a + 2, b - 3, 1, 9, MIST); }
-      q(12, 6, 5, 7, INK); const s = i % 2; spr(q, MINISPIDER, 34, 25 + s); spr(q, MINISPIDER, 14, 1 - s + 1); spr(q, MINISPIDER, 21, 40 - s); q(20, 16, 3, 1, GOLD); q(25, 16, 3, 1, GOLD);
-    },
   },
   chest: {
     0: (q, x, i) => {      // it stopped pretending
       const open = i === 3 || i === 4, y0 = [0, -2, -4, -10, -10, -4, -2][i] || 0, ly = open ? 8 : Math.max(7, 11 + y0), mh = open ? 24 : 14, my = open ? 14 : 20;
-      q(4, my, 40, mh, INK); q(6, my + 1, 36, mh - 2, open ? NIGHT : WINE); for (let k = 0; k < 6; k++) for (let r = 0; r < 5; r++) { q(6 + k * 6 + (r >> 1), my + 1 + r, 5 - (r >> 1) * 2, 1, r > 3 ? MIST : BONE); q(7 + k * 6 + (r >> 1), my + mh - 2 - r, 5 - (r >> 1) * 2, 1, r > 3 ? MIST : BONE); }
+      if (open) q(3, 9, 42, 6, INK); else if (y0) q(8, 17, 32, 4, INK); q(4, my, 40, mh, INK); q(6, my + 1, 36, mh - 2, WINE); if (open) q(9, my + 6, 30, 7, INK); for (let k = 0; k < 6; k++) for (let r = 0; r < 5; r++) { q(6 + k * 6 + (r >> 1), my + 1 + r, 5 - (r >> 1) * 2, 1, r > 3 ? MIST : BONE); q(7 + k * 6 + (r >> 1), my + mh - 2 - r, 5 - (r >> 1) * 2, 1, r > 3 ? MIST : BONE); }
       q(18, my + mh - 8, 13, 47 - my - mh + 8, INK); q(19, my + mh - 8, 11, 46 - my - mh + 7, RED); q(19, my + mh - 8, 2, 44 - my - mh + 7, ORANGE); q(24, my + mh - 8, 1, 42 - my - mh + 7, WINE); q(20, 44, 9, 1, WINE);
       for (const a of [13, 34]) { orb(q, a, ly, 6, 6, BONE, null, MIST); disc(q, a + 1, ly + 1, 3, 3, RED); q(a + 1, ly - 1, 2, 4, INK); } for (let k = 0; k < 5; k++) { q(6 + k * 2, ly - 7 + k, 4, 2, INK); q(38 - k * 2, ly - 7 + k, 4, 2, INK); }
     },
     1: (q, x, i) => {      // a crown on the lid and more gold than fits
       const y0 = [0, -2, -4, -10, -10, -4, -2][i] || 0;
       if (y0 < -8) {      // lid up: a heap of coins to the brim, with the crown on top
-        q(4, 9, 40, 19, INK); q(6, 10, 36, 18, NIGHT); q(5, 27, 38, 12, GOLD); q(4, 27, 1, 12, INK); q(43, 27, 1, 12, INK); q(5, 27, 38, 2, BONE); q(5, 37, 38, 1, ORANGE); q(11, 29, 4, 9, BONE); q(33, 29, 4, 9, BONE); q(18, 32, 12, 1, ORANGE); q(4, 29, 40, 1, INK);
+        q(4, 9, 40, 19, INK); q(6, 10, 36, 18, NIGHT); q(5, 27, 38, 12, GOLD); q(4, 27, 1, 12, INK); q(43, 27, 1, 12, INK); q(5, 27, 38, 2, BONE); q(5, 37, 38, 1, ORANGE); q(36, 39, 8, 2, ORANGE); q(11, 29, 4, 9, BONE); q(33, 29, 4, 9, BONE); q(18, 32, 12, 1, ORANGE); q(4, 29, 40, 1, INK);
         for (const [a, b] of [[24, 13], [18, 15], [29, 16], [13, 19], [23, 18], [35, 20], [18, 21], [29, 22], [9, 23], [39, 24], [14, 25], [24, 24], [34, 26], [19, 27], [29, 27], [9, 27], [39, 28]]) { disc(q, a, b, 4, 3, INK); disc(q, a, b, 3, 2, GOLD); q(a - 1, b - 1, 2, 1, BONE); q(a - 1, b + 1, 3, 1, ORANGE); }
         q(4, 28, 40, 4, INK); q(5, 29, 38, 2, BONE); q(5, 31, 38, 1, GOLD);
         q(16, 0, 17, 9, INK); spr(q, CROWN, 17, 0);
-      } else spr(q, CROWN.map(r => r.replace('1111111111111', '1WWWWWWWWWWW1')), 17, Math.max(0, y0 + 1));
+      } else { if (y0 < -3) q(9, 17, 30, 4, INK); if (i === 3 || i === 4) q(15, 1, 18, 7, GOLD); spr(q, CROWN.map(r => r.replace('1111111111111', '1WWWWWWWWWWW1')), 17, Math.max(1, y0 + 2)); }
       for (const [a, b] of [[0, 43], [4, 43], [8, 43], [12, 43], [27, 43], [31, 43], [35, 43], [2, 39], [6, 39], [30, 39], [34, 39], [4, 35], [33, 36], [17, 43], [22, 43]]) spr(q, COIN, a, b);
       for (const [a, b, c, d] of [[12, 37, RED, WINE], [26, 37, BLUE, NAVY], [39, 41, GREEN, MOSS]]) { q(a, b, 6, 6, INK); q(a + 1, b + 1, 4, 4, c); q(a + 1, b + 1, 2, 1, BONE); q(a + 1, b + 4, 4, 1, d); }
     },
     2: (q, x, i) => {      // one very large rocket
-      const y0 = [0, 0, 0, 0, 0, 0, 0][i] || 0;
+      if (i === 3 || i === 4) { q(3, 9, 42, 20, INK); }
       for (const [a, c, d] of [[8, BLUE, NAVY], [34, GREEN, MOSS]]) { q(a - 1, 8, 8, 28, INK); q(a, 10, 6, 25, c); q(a + 4, 10, 2, 25, d); for (let k = 0; k < 4; k++) q(a, 13 + k * 6, 6, 2, BONE); for (let k = 0; k < 6; k++) { q(a + 2 - (k >> 1), 4 + k, 2 + (k >> 1) * 2, 1, GOLD); q(a + 1 - (k >> 1), 4 + k, 1, 1, INK); q(a + 4 + (k >> 1), 4 + k, 1, 1, INK); } }
       q(17, 9, 14, 31, INK); q(18, 10, 12, 29, BONE); q(28, 10, 2, 29, MIST); for (let k = 0; k < 4; k++) for (let r = 0; r < 12; r++) q(18 + r, 12 + k * 7 + (r >> 2), 1, 3, r > 9 ? WINE : RED); for (let k = 0; k < 10; k++) { const w = 1 + Math.round(k * 0.7); q(24 - w - 1, k, w * 2 + 2, 1, INK); q(24 - w, k, w * 2, 1, RED); q(24 - w, k, Math.max(1, w >> 1), 1, ORANGE); }
       for (const [a, s] of [[13, 1], [30, -1]]) { q(a, 33, 5, 11, INK); q(a + (s > 0 ? 1 : 0), 34, 4, 9, GOLD); q(a + (s > 0 ? 1 : 0), 41, 4, 2, ORANGE); } q(22, 40, 4, 7, INK); q(23, 40, 2, 6, MIST); q(22 + (i & 1), 45, 3, 2, GOLD);
     },
   },
   water: {
-    0: (q, x, i) => {      // frozen over, with one hole already
-      q(0, 0, 48, 48, BLUE); q(0, 0, 48, 46, BONE); for (const [a, b, w] of [[2, 4, 14], [27, 3, 11], [34, 12, 10], [4, 38, 9], [30, 42, 12], [3, 19, 6]]) q(a, b, w, 1, BLUE); for (const [a, b, w] of [[6, 7, 7], [31, 6, 9], [37, 33, 8], [10, 42, 10]]) q(a, b, w, 1, MIST);
-      disc(q, 24, 26, 15, 12, INK); disc(q, 24, 26, 14, 11, BLUE); disc(q, 24, 27, 13, 9, NAVY); disc(q, 25, 28, 10, 6, NIGHT);
-      for (const [a, b, dx, dy, n] of [[11, 17, -1, -1, 9], [36, 17, 1, -1, 9], [10, 33, -1, 1, 8], [39, 34, 1, 1, 7], [24, 13, 0, -1, 8]]) for (let k = 0; k < n; k++) { const z = (k % 3 === 2 ? 1 : 0); q(a + dx * k + z, b + dy * k, 1, 2, NAVY); }
-      const b = i % 4 < 2 ? 0 : 1; q(16, 21 + b, 16, 10, INK); q(17, 20 + b, 14, 10, INK); q(18, 21 + b, 12, 8, DUSK); q(18, 21 + b, 12, 1, BONE); q(18, 22 + b, 2, 6, MIST); q(23, 24 + b, 7, 2, INK); q(22, 16 + b, 4, 6, INK); q(23, 14 + b, 5, 6, INK); q(24, 15 + b, 3, 4, RED); q(23, 18 + b, 2, 3, RED); q(14, 30 + b, 20, 1, BLUE); q(17, 32 + b, 13, 1, BLUE);      // somebody's helmet
-    },
-    1: (q, x, i) => {      // a dynamo on a raft
-      q(4, 38, 40, 7, INK); q(5, 39, 38, 4, BROWN); q(5, 39, 38, 1, ORANGE); for (const a of [14, 24, 34]) q(a, 39, 1, 4, WINE); q(3, 45, 42, 1, GREEN);
-      crate(q, 9, 17, 30, 20, SLATE, MIST, NIGHT); q(10, 32, 28, 4, NIGHT); for (let k = 0; k < 7; k++) q(12 + k * 4, 33, 2, 2, GOLD);
-      for (const a of [12, 31]) { q(a - 1, 3, 7, 15, INK); for (let k = 0; k < 3; k++) { q(a - 1, 6 + k * 4, 7, 3, INK); q(a, 6 + k * 4, 5, 2, BONE); q(a + 3, 6 + k * 4, 2, 2, MIST); } q(a + 1, 3, 3, 3, GOLD); }
-      orb(q, 24, 25, 8, 7, GOLD, BONE, ORANGE); for (const [a, b, w, h] of [[24, 19, 3, 3], [22, 22, 3, 3], [20, 25, 8, 2], [24, 27, 2, 3], [22, 29, 2, 2]]) q(a, b, w, h, INK);
-      const z = i % 3; for (let k = 0; k < 13; k++) q(18 + k, 3 + [0, 2, 1, 3][(k + z) % 4], 1, 2, k & 1 ? BONE : BLUE); for (const s of [0, 1]) { const m = a => (s ? 47 - a : a); for (let k = 0; k < 7; k++) q(m(7 - k), 24 + k * 2, 1, 3, INK); q(m(1 + z), 40 - z * 3, 1, 3, BONE); }
-    },
     2: (q, x, i) => {      // all of the eel that fits
       const w = [0, 0, 1, 1, 1, 0][i % 6];
       for (const [cx, cy, r] of [[9, 34, 9], [38, 38, 8]]) { disc(q, cx, cy, r, r + 2, INK); disc(q, cx, cy, r - 1, r + 1, ORANGE); disc(q, cx, cy, r - 4, r - 3, INK); for (let k = 0; k < 4; k++) q(cx - r + 2 + k * 4, cy - r + 1 + (k === 0 || k === 3 ? 3 : 0), 2, 2, BROWN); q(cx - r - 1, cy + 5, r * 2 + 2, 9, NAVY); q(cx - r - 1, cy + 5, r * 2 + 2, 1, BLUE); q(cx - r + 3, cy + 8, 7, 1, BLUE); }
       q(14, 16 + w, 21, 25, INK); q(15, 16 + w, 19, 25, ORANGE); q(31, 24 + w, 3, 16, BROWN); disc(q, 24, 17 + w, 16, 15, INK); disc(q, 24, 17 + w, 15, 14, BROWN); disc(q, 23, 16 + w, 14, 13, ORANGE); disc(q, 21, 10 + w, 8, 5, GOLD); for (let k = 0; k < 4; k++) { q(22 + k, 1 + w - (k & 1), 2, 3, INK); } q(21, 2 + w, 7, 2, WINE);
       for (const a of [16, 32]) { disc(q, a, 11 + w, 5, 5, INK); disc(q, a, 11 + w, 4, 4, BONE); q(a - (a > 20 ? 2 : 0), 10 + w, 2, 4, INK); } for (let k = 0; k < 4; k++) { q(12 + k * 2, 4 + w + k, 3, 2, INK); q(33 - k * 2, 4 + w + k, 3, 2, INK); }
       disc(q, 24, 24 + w, 13, 7, INK); q(12, 18 + w, 24, 6, INK); disc(q, 24, 24 + w, 12, 6, WINE); q(13, 19 + w, 22, 5, WINE); for (let k = 0; k < 5; k++) { q(14 + k * 4, 19 + w, 3, 2, BONE); q(15 + k * 4, 21 + w, 1, 2, BONE); if (k && k < 4) { q(15 + k * 4, 26 + w, 2, 3, BONE); q(15 + k * 4, 25 + w, 1, 1, MIST); } }
-      q(9, 39, 31, 9, NAVY); q(9, 39, 31, 1, BLUE); q(6, 41, 11, 1, BONE); q(30, 42, 12, 1, BONE); q(18, 44, 10, 1, BLUE);
+      q(0, 39, 48, 9, NAVY); q(0, 39, 48, 1, BLUE); q(6, 41, 11, 1, BONE); q(30, 42, 12, 1, BONE); q(18, 44, 10, 1, BLUE);
     },
   },
   oil: {
-    0: (q, x, i) => { for (const [a, b, w, h] of [[10, 25, 4, 13], [37, 24, 4, 14]]) blaze(q, a, b + 8, w, h, i + a); blaze(q, 24, 36, 11, 31, i); blaze(q, 14, 42, 4, 9, i + 1); blaze(q, 33, 42, 4, 10, i + 2); },
-    1: (q, x, i) => {      // the good polish, and a cloth
-      disc(q, 23, 33, 17, 9, INK); disc(q, 23, 32, 16, 8, GOLD); disc(q, 23, 34, 15, 6, ORANGE); q(7, 21, 33, 12, INK); q(8, 21, 31, 12, GOLD); q(33, 21, 6, 12, ORANGE); q(8, 25, 31, 5, RED); q(13, 26, 20, 3, BONE); for (const a of [15, 19, 23, 27, 30]) q(a, 27, 2, 1, RED);
-      disc(q, 23, 21, 17, 8, INK); disc(q, 23, 20, 16, 7, MIST); disc(q, 23, 21, 13, 5, INK); disc(q, 23, 21, 12, 4, BLUE); disc(q, 21, 20, 7, 2, BONE);
-      q(27, 6, 18, 14, INK); q(28, 7, 16, 11, BONE); for (let k = 0; k < 4; k++) q(29 + k * 4, 7, 2, 11, RED); q(28, 11, 16, 2, RED); q(29, 17, 5, 5, INK); q(30, 17, 3, 4, BONE); q(38, 17, 5, 6, INK); q(39, 17, 3, 5, RED);
-      const s = i % 3; for (const [a, b, k] of [[7, 9, 0], [17, 5, 1], [42, 28, 2]]) { const r = k === s ? 4 : 2; q(a - r, b, r * 2 + 1, 1, BONE); q(a, b - r, 1, r * 2 + 1, BONE); q(a - 1, b - 1, 3, 3, BONE); }
-    },
-    2: (q, x, i) => {      // it was here before the house
-      const w = [0, 1, 0][i % 3]; disc(q, 24, 33, 21, 13, INK); disc(q, 24, 33, 19, 11, NIGHT); disc(q, 20, 29, 9, 3, PLUM);
-      const L = [], M = []; for (let k = 0; k < 26; k++) { const u = k / 25, r = Math.max(1, Math.round(5 - u * 4)); if (k < 15) { L.push([8 - Math.round(Math.sin(k * 0.22) * 2), 39 - k * 2, r]); M.push([40 + Math.round(Math.sin(k * 0.22) * 2), 41 - k * 2, r]); } else { const a = (k - 15) * 0.5; L.push([13 + w - Math.round(Math.cos(a) * 6), 10 - Math.round(Math.sin(a) * 6), r]); M.push([34 - w + Math.round(Math.cos(a) * 6), 12 - Math.round(Math.sin(a) * 6), r]); } }
-      limb(q, L, GREEN, BONE, BONE); limb(q, M, GREEN, BONE, BONE); q(2, 42, 13, 3, INK); q(33, 43, 13, 3, INK);
-      disc(q, 24, 32, 12, 10, INK); disc(q, 24, 32, 11, 9, MOSS); disc(q, 24, 33, 10, 7, BONE); disc(q, 25 + w, 33, 5, 6, GOLD); disc(q, 25 + w, 33, 4, 5, ORANGE); q(24 + w, 29, 2, 8, INK); q(20, 29, 2, 2, BONE);
-    },
+    0: (q, x, i) => { i = ANIM; for (const [a, b, w, h] of [[10, 25, 4, 13], [37, 24, 4, 14]]) blaze(q, a, b + 8, w, h, i + a); blaze(q, 24, 36, 11, 31, i); blaze(q, 14, 42, 4, 9, i + 1); blaze(q, 33, 42, 4, 10, i + 2); },
   },
   keg: {
-    0: (q, x, i) => {      // friends of the keg, and a sign to be safe
-      for (const a of [11, 37]) { orb(q, a, 38, 9, 9, BROWN, ORANGE, WINE); disc(q, a, 38, 7, 7, WINE); disc(q, a, 38, 6, 6, BROWN); for (const b of [-3, 1]) q(a + b, 33, 1, 10, WINE); q(a - 4, 36, 8, 4, INK); q(a - 3, 37, 6, 2, RED); }
-      q(12, 14, 24, 21, INK); q(13, 15, 22, 18, GOLD); q(13, 31, 22, 2, ORANGE); q(13, 27, 22, 2, INK); for (let k = 0; k < 6; k++) q(13 + k * 4, 29, 2, 4, INK); for (const a of [14, 32]) q(a, 17, 1, 1, INK); spr(q, ['111.1..1.111', '.1..11.1..1.', '.1..1.11..1.', '.1..1..1..1.'].map(r => r), 18, 19); q(18, 23, 12, 1, GOLD);
-      for (const [a, h] of [[5, 26], [42, 26]]) { q(a - 1, h, 4, 5, INK); q(a, h + 1, 2, 4, BONE); q(a, h - 2 + (i & 1), 2, 3, GOLD); }
-    },
-    1: (q, x, i) => {      // the whole drawer
-      q(14, 20, 20, 14, BROWN); q(14, 20, 1, 9, ORANGE); const K = ['.11.', '1BM1', '1BM1', '1BM1', '1BM1', '1BM1', '1BM1', '1BM1', '1BM1', '1BM1', '1MD1', '1WW1', '1WW1'], F = ['1.1.1', 'B1B1B', 'B1B1B', 'B1B1B', 'BBBBB', '1BBM1', '.1M1.', '.1M1.', '.1M1.', '.1M1.', '.1M1.', '.1M1.', '.1M1.'], P2 = ['.111.', '1BBM1', '1BBM1', '1BMM1', '1BMM1', '.1M1.', '.1M1.', '.1M1.', '.1M1.', '.1M1.', '.1M1.', '.1M1.', '.1M1.'];
-      [[K, 5, 15], [F, 11, 13], [P2, 18, 15], [K, 25, 12], [F, 31, 14], [P2, 38, 15]].forEach(([r, a, b]) => spr(q, r, a, b));
-      crate(q, 2, 28, 44, 17, BROWN, ORANGE, WINE); q(4, 31, 40, 1, WINE); q(4, 41, 40, 1, WINE); q(4, 31, 1, 11, WINE); q(43, 31, 1, 11, WINE); q(17, 33, 14, 7, INK); q(18, 34, 12, 4, GOLD); q(18, 34, 12, 1, BONE); q(21, 36, 6, 2, INK);
-    },
     2: (q, x, i) => {      // a sack of more, tipping into the top
       x.clearRect(31, 0, 17, 17); q(31, 16, 9, 2, INK); const g = i % 2; for (const [a, b] of g ? [[33, 6]] : [[33, 6], [35, 5], [37, 4]]) { q(a - 1, b - 1, 4, 4, INK); q(a, b, 2, 2, BONE); } const fx = g ? 37 : 41, fy = g ? 5 : 3; q(fx - 2, fy - 2, 5, 5, ORANGE); q(fx - 1, fy - 1, 3, 3, GOLD); q(fx, fy, 1, 1, BONE); q(fx + 4, fy, 1, 1, GOLD); q(fx, fy + 4, 1, 1, ORANGE);
       q(8, 0, 25, 18, INK); q(7, 4, 27, 10, INK); q(9, 1, 23, 16, BROWN); q(8, 5, 25, 8, BROWN); q(9, 1, 23, 2, ORANGE); q(11, 1, 6, 1, GOLD);      // a second, smaller keg on top
@@ -3290,55 +3165,11 @@ Object.assign(TOPS, {
     },
   },
   icebox: {
-    0: (q, x, i, g) => {      // ice up both sides, and a new resident
-      const [x0, y0, x1] = g.b, [ex, ey] = g.f, c = (x0 + x1) >> 1, t = 17; q(ex - 8, ey - 8, 17, 17, BLUE); if (g === ICEBOX.iceboxU) q(x0 + 2, 20, 8, 18, BLUE);
-      for (const [a, h, w] of [[x0 + 3, 25, 8], [x1 - 4, 20, 8], [x0 - 1 < 4 ? 4 : x0 - 1, 13, 6], [Math.min(43, x1 + 2), 11, 6]]) spire(q, a, 46 - h, w, h, BLUE, BONE, NAVY);
-      disc(q, c, t + 16, 9, 12, INK); disc(q, c, t + 16, 8, 11, NIGHT); disc(q, c, t + 6, 7, 7, INK); disc(q, c, t + 6, 6, 6, NIGHT); disc(q, c + 1, t + 17, 5, 8, BONE); q(c - 4, t + 4, 9, 5, BONE); q(c - 3, t + 4, 2, 3, INK); q(c + 2, t + 4, 2, 3, INK); q(c - 1, t + 7, 4, 3, ORANGE); q(c, t + 9, 2, 1, RED);
-      q(c - 11, t + 12, 3, 10, INK); q(c - 10, t + 13, 2, 8, SLATE); q(c + 8, t + 12, 3, 10, INK); q(c + 8, t + 13, 2, 8, SLATE); q(c - 8, t + 26, 16, 4, INK); q(c - 7, t + 27, 5, 2, ORANGE); q(c + 2, t + 27, 5, 2, ORANGE);
-    },
-    1: (q, x, i, g) => {      // a rack of spare icicles, loaded
-      const [x0, y0, x1] = g.b, l = x0 + 3, w = x1 - x0 - 8; q(l - 1, 17, w + 2, 27, INK); q(l, 18, w, 25, NAVY); q(l, 18, w, 1, BLUE);
-      for (let k = 0; k * 7 + 5 < w; k++) for (let r = 0; r < 19; r++) { const u = Math.max(1, Math.round((19 - r) / 6)), a = l + 4 + k * 7; q(a - u - 1, 20 + r, u * 2 + 2, 1, INK); q(a - u, 20 + r, u * 2, 1, BLUE); q(a - u, 20 + r, u, 1, BONE); }
-      q(l - 2, 24, w + 4, 5, INK); q(l - 1, 25, w + 2, 3, GOLD); q(l - 1, 27, w + 2, 1, ORANGE); q(l + (w >> 1) - 2, 24, 5, 5, INK); q(l + (w >> 1) - 1, 25, 3, 3, i === 3 ? BONE : RED);
-    },
-    2: (q, x, i, g) => {      // a very large snowball. It has picked somebody up
-      const [x0, y0, x1] = g.b, c = (x0 + x1) >> 1, k2 = i % 2;
-      for (const [a, d] of [[c - 8, 0], [c + 4, 2]]) { q(a - 1, 9 + d, 7, 16, INK); q(a, 10 + d, 5, 15, RED); q(a, 10 + d, 1, 15, ORANGE); q(a - 2, 5 + d + k2, 11, 7, INK); q(a - 1, 6 + d + k2, 9, 5, NAVY); q(a - 1, 6 + d + k2, 9, 1, BLUE); }
-      for (const d of [0, 1]) { const y = 2 + d * 2 + k2, a = c - 13 + d * 11; q(a - 1, y - 1, 18, 5, INK); q(a, y, 16, 3, GOLD); q(a, y + 2, 16, 1, ORANGE); }
-      disc(q, c, 32, 18, 15, INK); disc(q, c, 32, 17, 14, BLUE); disc(q, c - 1, 31, 16, 13, MIST); disc(q, c - 2, 30, 14, 11, BONE); for (const [a, b, w] of [[c - 9, 27, 6], [c + 2, 33, 7], [c - 6, 38, 7], [c + 4, 25, 4]]) { q(a, b, w, 1, MIST); q(a + w, b - 1, 1, 1, MIST); }
-      q(c + 7, 30 - k2, 9, 8, INK); q(c + 8, 31 - k2, 7, 6, RED); q(c + 8, 31 - k2, 7, 1, ORANGE); q(c + 13, 27 - k2, 4, 6, INK); q(c + 14, 28 - k2, 2, 4, RED); for (const [a, b] of [[c - 18 < 2 ? 2 : c - 18, 42], [Math.min(43, c + 16), 43]]) { disc(q, a + 1, b, 4, 4, INK); disc(q, a + 1, b, 3, 3, BONE); }
-    },
   },
   spores: {
-    0: (q, x, i) => {      // the pipe that started it
-      q(0, 1, 48, 10, INK); q(0, 2, 48, 8, DUSK); q(0, 3, 48, 2, BONE); q(0, 8, 48, 2, SLATE); for (const a of [5, 34]) { q(a - 1, 0, 8, 12, INK); q(a, 1, 6, 10, MIST); q(a, 1, 2, 10, BONE); q(a + 4, 1, 2, 10, DUSK); } q(18, 4, 11, 5, INK); for (const [a, b] of [[17, 3], [21, 8], [26, 2], [29, 7]]) q(a, b, 2, 2, INK); q(20, 5, 7, 3, GREEN);
-      const d = i % 4; q(21, 9, 5, 5, INK); q(22, 8, 3, 5, GREEN); q(22, 14 + d, 3, 3, GREEN); q(22, 14 + d, 1, 1, BONE);
-      const u = i % 2, C = [[7, 38, 6], [15, 41, 5], [24, 40 - u, 6], [33, 41, 5], [41, 38 + u, 6]]; for (const [a, b, r] of C) disc(q, a, b, r + 1, r + 1, INK); q(5, 40, 38, 7, INK); for (const [a, b, r] of C) disc(q, a, b, r, r, GREEN); q(5, 40, 38, 6, GREEN); q(4, 43, 40, 3, MOSS); for (const [a, b, r] of C) q(a - 3, b - r + 2, 3, 1, BONE); for (const a of [11, 19, 28, 37]) q(a, 40, 1, 3, MOSS);
-    },
-    1: (q, x, i) => {      // they have been watching
-      for (const [cx, cy, r] of [[18, 20, 6], [30, 20, 6]]) { disc(q, cx, cy, r + 1, r + 1, INK); disc(q, cx, cy, r, r, BONE); const L = ['.111111.', '11....11', '1......1', '1..11..1', '1..11..1', '11..1..1', '.1111.11', '........']; spr(q, L.map(z => z.replace(/1/g, 'P')), cx - 4, cy - 4, i % 4 > 1); }
-      q(17, 29, 15, 7, INK); q(18, 30, 13, 4, RED); q(19, 30, 11, 1, BONE); q(21, 33, 7, 3, INK); q(22, 33, 5, 2, ORANGE);
-      const e = i % 2; for (const [a, b, c] of [[5, 11, PLUM], [41, 9, PLUM], [23, 4, PLUM], [11, 3, GREEN], [35, 2, GREEN]]) { q(a - 1, b - 1 - e, 5, 5, INK); q(a, b - e, 3, 3, c); q(a, b - e, 1, 1, BONE); } for (const [a, w] of [[6, 5], [39, 5]]) { q(a, 20, w, 3, INK); q(a + 1, 21, 2, 1, BONE); }
-    },
-    2: (q, x, i) => {      // the size of a small cow
-      const s = [0, 1, 1, 0][i % 4]; orb(q, 24, 26 - s, 21, 18 + s, BONE, null, MIST); disc(q, 20, 20 - s, 11, 7, BONE); for (const [a, b] of [[10, 25], [15, 33], [22, 28], [30, 35], [36, 27], [17, 15], [33, 18], [26, 38], [9, 34]]) { q(a, b, 3, 2, BROWN); q(a, b, 2, 1, ORANGE); }
-      q(17, 6 - s, 15, 7, INK); q(18, 8 - s, 13, 4, WINE); q(20, 9 - s, 9, 2, BROWN); for (const [a, b] of [[14, 7], [32, 7], [18, 5], [29, 5]]) { q(a, b - s, 3, 4, INK); q(a + 1, b + 1 - s, 1, 2, BONE); }
-      for (const [a, b] of [[20, 3], [25, 1], [29, 3], [16, 2], [33, 1]]) { q(a - 1 + (i & 1), b - 1 + (i % 3 === 0 ? 1 : 0), 4, 4, INK); q(a + (i & 1), b + (i % 3 === 0 ? 1 : 0), 2, 2, GREEN); } q(8, 43, 32, 4, INK); q(10, 44, 28, 2, MOSS); for (const a of [12, 20, 29, 35]) q(a, 42, 1, 3, GREEN);
-    },
   },
   lamp: {
-    0: (q, x, i) => {      // cut glass, above and below
-      x.clearRect(0, 9, 48, 25); q(21, 5, 6, 17, INK); q(22, 6, 4, 16, GOLD); q(22, 6, 1, 16, BONE);
-      spire(q, 9, 9, 8, 11, BLUE, BONE, NAVY); spire(q, 39, 9, 8, 11, BLUE, BONE, NAVY); spire(q, 24, 4, 10, 16, BONE, BONE, BLUE);
-      q(2, 20, 44, 6, INK); q(3, 21, 42, 4, GOLD); q(3, 21, 42, 1, BONE); q(3, 24, 42, 1, ORANGE); for (const [a, h] of [[7, 11], [15, 15], [33, 15], [41, 11]]) gem(q, a, 26, 7, h, BLUE, BONE, NAVY); gem(q, 24, 26, 9, 20, RED, ORANGE, WINE);
-      const [a, b] = [[9, 13], [33, 31], [24, 9], [24, 32]][i % 4]; q(a - 2, b, 5, 1, BONE); q(a, b - 2, 1, 5, BONE);
-    },
-    1: (q, x, i) => { x.clearRect(0, 5, 48, 26); blaze(q, 8, 24, 5, 17, i); blaze(q, 40, 24, 5, 17, i + 1); blaze(q, 16, 23, 5, 20, i + 2); blaze(q, 32, 23, 5, 20, i + 3); blaze(q, 24, 24, 6, 23, i + 1); q(2, 24, 44, 6, INK); q(3, 25, 42, 4, GOLD); q(3, 28, 42, 1, ORANGE); for (const a of [8, 24, 40]) { q(a - 3, 23, 7, 8, INK); q(a - 2, 24, 5, 6, WINE); q(a - 1, 26, 3, 2, GOLD); } for (const [a, k] of [[12, 0], [30, 2], [36, 1]]) { const y = 33 + (i + k) % 4 * 3; q(a, y, 2, 3, ORANGE); q(a, y + 2, 2, 1, GOLD); } },      // technically still a lamp
-    2: (q, x, i) => {      // a lift motor, a counterweight, and an up arrow
-      x.clearRect(13, 8, 8, 16); x.clearRect(27, 8, 8, 16); q(4, 0, 40, 14, INK); q(5, 0, 38, 13, SLATE); q(5, 0, 38, 1, MIST); for (const [a, r] of [[13, 5], [35, 5]]) { orb(q, a, 7, r, r, GOLD, BONE, ORANGE); disc(q, a, 7, 3, 3, SLATE); disc(q, a, 7, 1, 1, BONE); const u = i % 4; q(a + [-1, 3, -1, -5][u], 7 + [-5, -1, 3, -1][u], 2, 2, BROWN); } q(18, 2, 12, 10, INK); q(19, 3, 10, 8, NIGHT); for (let k = 0; k < 4; k++) q(24 - k - 1, 4 + k, k * 2 + 2, 1, GREEN); q(23, 7, 2, 3, GREEN);
-      for (const a of [8, 39]) { q(a - 1, 12, 3, 17, INK); q(a, 12, 1, 17, BONE); } for (const a of [5, 36]) { q(a - 1, 28, 9, 14, INK); q(a, 29, 7, 12, DUSK); q(a, 29, 7, 1, BONE); q(a, 29, 1, 12, MIST); q(a, 34, 7, 1, INK); q(a, 38, 7, 1, INK); }
-      for (const a of [17, 30]) { q(a - 1, 30, 3, 5, INK); q(a, 30, 1, 4, GOLD); }
-    },
+    1: (q, x, i) => { i = ANIM; x.clearRect(0, 5, 48, 31); blaze(q, 8, 24, 5, 17, i); blaze(q, 40, 24, 5, 17, i + 1); blaze(q, 16, 23, 5, 20, i + 2); blaze(q, 32, 23, 5, 20, i + 3); blaze(q, 24, 24, 6, 23, i + 1); q(2, 24, 44, 6, INK); q(3, 25, 42, 4, GOLD); q(3, 28, 42, 1, ORANGE); for (const a of [8, 24, 40]) { q(a - 3, 23, 7, 8, INK); q(a - 2, 24, 5, 6, WINE); q(a - 1, 26, 3, 2, GOLD); } for (const [a, k] of [[12, 0], [30, 2], [36, 1]]) { const y = 33 + (i + k) % 4 * 3; q(a, y, 2, 3, ORANGE); q(a, y + 2, 2, 1, GOLD); } },      // technically still a lamp
   },
   skeleton: {
     0: (q, x, i, clip) => {      // a black great helm with a red plume, and plate to match
@@ -3406,6 +3237,291 @@ Object.assign(TOPS, {
       const e = [0, -1, -2, -2, -1, 0, 1, 1][i % 8]; q(-10, 36 + e, 28, 24, INK); q(-9, 37 + e, 26, 22, BROWN); q(-9, 37 + e, 26, 2, ORANGE); q(-9, 55 + e, 26, 4, WINE); q(-1, 30 + e, 11, 7, INK); q(0, 31 + e, 9, 2, GOLD); q(0, 31 + e, 2, 6, GOLD); q(7, 31 + e, 2, 6, GOLD); q(2, 33 + e, 5, 3, INK); for (const a of [-6, 11]) { q(a, 37 + e, 3, 22, WINE); q(a - 1, 42 + e, 5, 4, INK); q(a, 43 + e, 3, 2, GOLD); } q(-1, 47 + e, 8, 7, RED); q(0, 48 + e, 6, 1, BONE); q(0, 50 + e, 6, 1, BONE); q(4, 41 + e, 6, 5, BLUE); q(5, 42 + e, 3, 1, BONE);
       const g = clip === 'attack' ? [0, -9, -1, 0, 0, 0][i] || 0 : 0, y = 22 + g; disc(q, 68, y, 8, 8, INK); disc(q, 68, y, 7, 7, GOLD); disc(q, 68, y, 4, 4, INK); q(65, y - 6, 4, 1, BONE); q(66, y + 6, 5, 23, INK); q(67, y + 6, 3, 22, GOLD); q(67, y + 6, 1, 22, BONE); q(70, y + 18, 6, 10, INK); q(70, y + 19, 5, 3, GOLD); q(70, y + 24, 4, 3, GOLD); q(70, y + 21, 5, 1, ORANGE);
     },
+  },
+});
+
+// ============================================================
+// The traps' last upgrades, shaded properly. Light falls from the top left, and keeps doing so when a trap is turned.
+// ANIM (0..7) is a slow clock for idle movement; i is still the frame of the trap's own clip.
+// ============================================================
+let ANIM = 0, LIT = 0;      // LIT: how many quarter turns the picture will be given afterwards
+function sun() { let x = -0.6, y = -0.8; for (let k = 0; k < LIT; k++) [x, y] = [y, -x]; return [x, y]; }
+const STEPS = { 1: [], 2: [-0.15], 3: [0.55, -0.35], 4: [0.72, 0.28, -0.4], 5: [0.82, 0.5, 0, -0.5] };
+function tone(R, d) { const T = STEPS[R.length]; let k = 0; while (k < T.length && d < T[k]) k++; return R[k]; }
+const STEEL = [BONE, MIST, DUSK, SLATE], IRON = [MIST, DUSK, SLATE, NIGHT], WOOD = [ORANGE, BROWN, BROWN, WINE], REDS = [ORANGE, RED, RED, WINE], GOLDS = [BONE, GOLD, ORANGE, BROWN], IVORY = [BONE, BONE, MIST, DUSK], SNOW = [BONE, MIST, MIST, DUSK], ICE = [BONE, BLUE, BLUE, NAVY], LEAF = [GREEN, GREEN, MOSS, MOSS], BLUES = [BLUE, NAVY, NAVY, NIGHT], COPPER = [GOLD, ORANGE, BROWN, WINE];
+// The one everything below is made of: f(x, y) gives a colour or null, and whatever is drawn gets an ink outline (o === null: none)
+function form(q, x0, y0, x1, y1, f, o) {
+  x0 = Math.floor(x0); y0 = Math.floor(y0); const w = Math.ceil(x1) - x0, h = Math.ceil(y1) - y0, M = new Int8Array(w * h).fill(-1);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const c = f(x + x0, y + y0); if (c != null) M[y * w + x] = c; }
+  const at = (x, y) => x >= 0 && y >= 0 && x < w && y < h && M[y * w + x] >= 0;
+  if (o !== null) for (let y = -1; y <= h; y++) for (let x = -1; x <= w; x++) if (!at(x, y) && (at(x - 1, y) || at(x + 1, y) || at(x, y - 1) || at(x, y + 1))) q(x + x0, y + y0, 1, 1, o == null ? INK : o);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (M[y * w + x] >= 0) q(x + x0, y + y0, 1, 1, M[y * w + x]);
+}
+function ball(q, cx, cy, rx, ry, R, mark, o) { const [lx, ly] = sun(); form(q, cx - rx, cy - ry, cx + rx, cy + ry, (x, y) => { const u = (x + 0.5 - cx) / rx, v = (y + 0.5 - cy) / ry, r = u * u + v * v; if (r > 1) return null; const m = mark && mark(x, y, u, v); return m != null ? m : tone(R, u * lx + v * ly + Math.sqrt(1 - r) * 0.22); }, o); }
+function cyl(q, x, y, w, h, R, mark, o) { const [lx] = sun(); form(q, x, y, x + w, y + h, (a, b) => { const m = mark && mark(a, b); if (m != null) return m; const u = (a + 0.5 - x) / w * 2 - 1; return tone(R, u * (Math.abs(lx) > 0.5 ? lx * 1.35 : lx) + 0.12); }, o); }      // stands up
+function bar(q, x, y, w, h, R, mark, o) { const [, ly] = sun(); form(q, x, y, x + w, y + h, (a, b) => { const m = mark && mark(a, b); if (m != null) return m; const u = (b + 0.5 - y) / h * 2 - 1; return tone(R, u * ly * 1.25 + 0.1); }, o); }      // lies down
+function slab(q, x, y, w, h, [hi, c, lo], mark, o) { const [lx, ly] = sun(); form(q, x, y, x + w, y + h, (a, b) => { const l = lx < 0 ? a === x : a === x + w - 1, r = lx < 0 ? a >= x + w - Math.max(1, w >> 3) : a < x + Math.max(1, w >> 3), t = ly < 0 ? b === y : b === y + h - 1, d = ly < 0 ? b === y + h - 1 : b === y; const m = mark && mark(a, b); if (m != null) return m; return t || l && !d ? hi : d || r ? lo : c; }, o); }
+function inside(P, x, y) { let n = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [a, b] = P[i], [c, d] = P[j]; if ((b > y) !== (d > y) && x < (c - a) * (y - b) / (d - b) + a) n = !n; } return n; }
+function poly(q, P, f, o) { const X = P.map(p => p[0]), Y = P.map(p => p[1]); form(q, Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y), (x, y) => (inside(P, x + 0.5, y + 0.5) ? (typeof f === 'function' ? f(x, y) : f) : null), o); }
+function tube(q, P, R, o) {      // a rounded, tapering rope of points [x, y, radius]
+  const [lx, ly] = sun(), S = []; for (let k = 0; k < P.length - 1; k++) { const [a, b, r] = P[k], [c, d, s] = P[k + 1], n = Math.max(1, Math.ceil(Math.hypot(c - a, d - b))); for (let j = 0; j < n; j++) { const u = j / n; S.push([a + (c - a) * u, b + (d - b) * u, r + (s - r) * u]); } } S.push(P[P.length - 1]);
+  const X = S.map(p => p[0]), Y = S.map(p => p[1]), m = Math.max(...S.map(p => p[2])) + 1;
+  form(q, Math.min(...X) - m, Math.min(...Y) - m, Math.max(...X) + m, Math.max(...Y) + m, (x, y) => { let best = 9, n = null; for (const [a, b, r] of S) { const u = (x + 0.5 - a) / r, v = (y + 0.5 - b) / r, d = u * u + v * v; if (d < best) { best = d; n = [u, v]; } } return best > 1 ? null : tone(R, n[0] * lx + n[1] * ly + 0.12); }, o);
+}
+function tilt(q, cx, cy, r, ang, f, o) { const c = Math.cos(ang), s = Math.sin(ang); form(q, cx - r, cy - r, cx + r, cy + r, (x, y) => { const a = x + 0.5 - cx, b = y + 0.5 - cy; return f(a * c + b * s, b * c - a * s); }, o); }      // f sees the prop upright, centred on 0
+function rock(q, cx, cy, r, n, R) {      // flat facets, no two alike
+  const [lx, ly] = sun(), A = []; for (let k = 0; k < 7; k++) { const a = (k + ((n * 7 + k * 5) % 4) * 0.12) / 7 * 6.283 + n, z = r * (0.86 + ((n * 3 + k * 7) % 5) * 0.05); A.push([Math.cos(a) * z, Math.sin(a) * z]); }
+  const C = A.map(([a, b]) => [cx + a, cy + b]), I = A.map(([a, b]) => [cx + a * 0.5 - r * 0.12, cy + b * 0.45 - r * 0.16]);
+  poly(q, C, (x, y) => { if (inside(I, x + 0.5, y + 0.5)) return R[1]; for (let k = 0; k < 7; k++) { const j = (k + 1) % 7; if (inside([C[k], C[j], I[j], I[k]], x + 0.5, y + 0.5)) { const a = A[k][0] + A[j][0], b = A[k][1] + A[j][1], z = Math.hypot(a, b); return tone(R, (a * lx + b * ly) / z * 0.95 + 0.1); } } return R[2]; });
+}
+function shard(q, x, y, w, h, up) {      // cut crystal: a bright face, a mid face and a dark one
+  const a = w / 2; form(q, x - a, y, x + a, y + h, (px, py) => { const k = up ? py - y : y + h - 1 - py, u = Math.min(a, 0.6 + k * 0.55), d = px + 0.5 - x; if (Math.abs(d) > u) return null; if (!up && k > h - 3 && Math.abs(d) > a - 1.2) return null; return d < -u * 0.25 ? BONE : d < u * 0.45 ? BLUE : NAVY; });
+}
+function flare(q, x, y, r) { q(x - r, y, r * 2 + 1, 1, BONE); q(x, y - r, 1, r * 2 + 1, BONE); if (r > 1) q(x - 1, y - 1, 3, 3, BONE); }
+function lit(q, x, y, h) { blaze(q, x, y, h > 9 ? 4 : 3, h, ANIM); }
+
+Object.assign(TOPS.wall, {
+  0: (q) => {      // a little gatehouse, flag up
+    const brick = (x0, w, R) => (a, b) => (b > 12 && (b - 13) % 7 === 0 && (a + b) % 9 > 1 ? SLATE : null);
+    const f = k => Math.round(Math.sin(k * 0.55 - ANIM * 0.785)); q(23, 0, 2, 15, INK); q(24, 0, 1, 14, MIST);
+    for (const x of [16, 22, 28]) slab(q, x, 14, 4, 5, [MIST, DUSK, SLATE]); slab(q, 15, 18, 18, 28, [MIST, DUSK, SLATE], brick());
+    for (const x of [4, 32]) { cyl(q, x, 14, 12, 32, [BONE, MIST, DUSK, SLATE], brick()); for (const k of [-1, 4, 9]) slab(q, x + k, 9, 4, 5, [BONE, MIST, DUSK]); bar(q, x - 1, 14, 14, 3, STEEL); q(x + 4, 20, 4, 10, INK); q(x + 5, 21, 2, 8, ANIM % 8 < 5 ? ORANGE : GOLD); q(x + 5, 23, 2, 4, GOLD); }
+    form(q, 17, 21, 31, 46, (x, y) => (y > 27 || ((x + 0.5 - 24) / 7) ** 2 + ((y + 0.5 - 28) / 7) ** 2 <= 1 ? ((x - 17) % 4 === 1 ? (y % 6 === 1 ? BONE : MIST) : y % 6 === 1 ? DUSK : NIGHT) : null)); for (let k = 0; k < 4; k++) q(18 + k * 4, 45, 1, 2, INK);
+    form(q, 25, 1, 38, 8, (x, y) => { const k = x - 25, t = 2 + f(k) * (k > 2 ? 1 : 0); return y >= t && y < t + 5 && !(k > 10 && Math.abs(y - t - 2) < k - 10) ? (y > t + 2 ? WINE : y < t + 1 ? ORANGE : RED) : null; });
+  },
+  1: (q) => {      // boulders behind one plank and an old rope
+    rock(q, 12, 11, 10, 1, STEEL); rock(q, 35, 11, 11, 3, IRON); rock(q, 24, 17, 12, 5, STEEL); rock(q, 9, 26, 8, 2, IRON); rock(q, 39, 25, 8, 4, STEEL); rock(q, 27, 29, 8, 6, IRON);
+    for (const [a, b] of [[21, 13], [22, 14], [22, 15], [23, 16], [24, 16], [34, 8], [35, 9], [35, 10], [36, 11]]) q(a, b, 1, 1, INK);
+    bar(q, 1, 33, 44, 6, WOOD, (a, b) => ((a * 3 + b * 7) % 13 === 0 && b > 33 ? WINE : null)); for (const a of [6, 38]) { cyl(q, a, 30, 4, 12, COPPER, (x, y) => (y % 3 === 0 ? BROWN : null)); }
+    for (const [a, k] of [[15, 0], [25, 3], [32, 6]]) { const t = (ANIM + k) % 8, y = 39 + t; if (t < 6) { q(a, y, 4, 4, INK); q(a + 1, y + 1, 2, 2, DUSK); q(a + 1, y + 1, 1, 1, BONE); } }
+  },
+  2: (q) => {      // a tipped cauldron, pouring over the edge
+    lit(q, 23, 43, 10); lit(q, 34, 43, 9);
+    for (const [a, s] of [[14, 1], [43, -1]]) { form(q, a - 4, 14, a + 4, 22, (x, y) => { const r = Math.hypot(x + 0.5 - a, y + 0.5 - 18); return r < 4 && r > 2.2 ? DUSK : null; }); }
+    ball(q, 28, 20, 15, 13, IRON, (x, y) => (y === 25 && x > 15 && x < 41 ? NIGHT : null)); q(18, 14, 2, 6, BONE); q(20, 13, 1, 2, BONE);
+    const rim = (rx, ry, f) => tilt(q, 27, 11, rx + 1, -0.16, (a, b) => { const r = (a / rx) ** 2 + (b / ry) ** 2; return r > 1 ? null : f(a, b, r); });
+    rim(17, 6, (a, b, r) => (r > 0.66 ? (b < 0 || a < -8 ? BONE : MIST) : r > 0.52 ? INK : b < -0.5 ? WINE : (a + ANIM * 3 + 60 | 0) % 11 < 3 ? BONE : a < -2 ? GOLD : ORANGE));
+    form(q, 5, 12, 15, 47, (x, y) => { const t = y - 12, c = 7.5 + 4 * Math.exp(-t / 5), w = t < 3 ? 3 : t > 29 ? 2 + (t - 29) : 2.6; const d = x + 0.5 - c; return Math.abs(d) > w ? null : (y * 2 + 60 - ANIM * 3) % 24 < 6 && Math.abs(d + 0.5) < 1 ? BONE : d < -w * 0.35 ? GOLD : d < w * 0.4 ? GOLD : ORANGE; });
+    form(q, 1, 42, 16, 47, (x, y) => (((x + 0.5 - 8) / 7.5) ** 2 + ((y + 0.5 - 44.5) / 2.5) ** 2 < 1 ? (y < 44 ? BONE : y < 46 ? GOLD : ORANGE) : null)); const s = ANIM % 4; for (const [a, b] of [[2 - (s >> 1), 40 - s], [14 + (s >> 1), 39 - s]]) { q(a, b, 2, 2, GOLD); }
+  },
+});
+Object.assign(TOPS.pusher, {
+  0: (q, x, i, e) => {      // a log with an iron ram's head
+    x.clearRect(22, 0, 26, 48); const h = e - 13; bar(q, 14, 16, Math.max(6, e - 26), 16, WOOD, (a, b) => ((b === 21 || b === 27) && (a * 5 + b) % 7 > 1 ? WINE : null)); for (const a of [17, e - 20]) bar(q, a, 14, 4, 20, STEEL);
+    bar(q, h - 2, 14, 10, 20, STEEL); bar(q, h + 6, 18, 7, 12, STEEL); q(h + 6, 18, 1, 12, DUSK); q(h + 11, 20, 1, 3, INK); q(h + 11, 25, 1, 3, INK);
+    for (const s of [-1, 1]) { const P = []; for (let k = 0; k <= 16; k++) { const u = k / 16, a = 3.4 + u * 4.7, r = 7.4 - u * 2; P.push([h + 6 + Math.cos(a) * r, 24 + s * (14 + Math.sin(a) * r * 0.9), 3.6 - u * 2.7]); } tube(q, P, [BONE, GOLD, ORANGE, BROWN]); for (const k of [1, 3, 5, 7, 9]) { const [a, b, r] = P[k]; q(Math.round(a), Math.round(b - r + 1), 1, Math.max(1, Math.round(r * 2 - 2)), BROWN); } }
+    for (const y of [19, 26]) { q(h + 2, y, 5, 3, INK); q(h + 3, y + 1, 2, 1, RED); }
+  },
+  1: (q, x, i, e) => {      // a long blue sleeve and a white glove: stop right there
+    x.clearRect(22, 0, 26, 48); const h = e - 14; bar(q, 16, 14, Math.max(5, h - 19), 21, BLUES, (a, b) => ((a - 18) % 8 === 0 ? NIGHT : null)); for (let a = 20; a < h - 7; a += 8) ball(q, a + 2, 24, 2, 2, GOLDS);
+    bar(q, h - 6, 12, 6, 25, SNOW); ball(q, h - 3, 24, 2, 2, GOLDS);
+    tube(q, [[h + 3, 34, 4], [h + 5, 39, 3.4], [h + 8, 42, 2.6]], IVORY); form(q, h, 13, h + 9, 37, (a, b) => { const [, ly] = sun(), v = (b - 25) / 12; return Math.abs(v) > 1 ? null : tone(IVORY, v * ly + 0.22); });
+    for (let k = 0; k < 4; k++) { const y = 10 + k * 7, l = [6, 8, 8, 6][k]; bar(q, h + 5, y, l + 1, 5, IVORY); q(h + 5, y, 1, 5, MIST); } q(h + 2, 18, 1, 12, DUSK);
+  },
+  2: (q, x, i, e) => {      // a whaling harpoon and its rope
+    x.clearRect(22, 0, 26, 48); disc(q, 12, 24, 12, 17, INK); ball(q, 12, 24, 9, 12, COPPER, (a, b) => ((b + (a >> 2)) % 4 === 0 ? BROWN : null)); for (const y of [9, 35]) bar(q, 1, y, 22, 4, WOOD);
+    const R = []; for (let k = 0; k <= 10; k++) R.push([17 + k * 1.6, 31 + Math.sin(k * 0.31) * 5 - k * 0.5, 1.4]); tube(q, R, [GOLD, ORANGE, BROWN]);
+    bar(q, 14, 21, e - 22, 6, STEEL); for (const a of [e - 19, e - 16]) bar(q, a, 20, 2, 8, [GOLD, ORANGE, BROWN]); ball(q, 12, 24, 5, 5, IRON); ball(q, 12, 24, 2, 2, GOLDS);
+    const [, ly] = sun(), two = c => (a, b) => (b < 24 === ly < 0 ? c[0] : c[1]); for (const s of [-1, 1]) poly(q, [[e - 18, 24 + s * 15], [e - 11, 24 + s * 13], [e - 4, 24 + s * 4], [e - 11, 24 + s * 4]], two([MIST, SLATE]));
+    poly(q, [[e - 13, 12], [e + 1, 24], [e - 13, 36], [e - 9, 24]], two([BONE, DUSK])); q(e - 9, 24, 8, 1, MIST);
+  },
+});
+const CHAIR = (a, b) => (b < -11 || b > 13 || a < -11 || a > 11 ? null : b > 9 ? (Math.abs(Math.abs(a) - 8) < 1.6 ? BROWN : null) : Math.abs(a) > 6.5 ? (b < -2 ? null : b < -0.5 ? ORANGE : a > 0 ? WINE : a < -10 ? ORANGE : RED) : b > 1 ? (b < 2.4 ? ORANGE : b > 7.6 ? WINE : a > 4.5 ? WINE : RED) : b > 0 ? WINE : Math.abs(a) > 6 - (b < -10 ? 1.5 : 0) ? null : b < -9.4 ? ORANGE : a < -4.6 ? ORANGE : a > 4 ? WINE : (Math.floor(a + 20) % 4 === 1 && Math.floor(b + 20) % 4 === 1 ? WINE : RED));
+Object.assign(TOPS.pit, {
+  1: (q) => {      // the floor gave up, and took the furniture along
+    q(0, 0, 48, 48, INK); const wall = (r, hi, c, lo) => form(q, 0, 0, 48, 48, (x, y) => { const u = x + 0.5 - 24, v = y + 0.5 - 24, a = Math.atan2(v, u), z = r + Math.sin(a * 5 + r) * 1.2; if (Math.hypot(u, v) > z) return null; const d = (u * 0.6 + v * 0.8) / z; return d > 0.45 ? hi : d > -0.35 ? c : lo; }, null);
+    wall(23, BROWN, WINE, NIGHT); wall(20, WINE, NIGHT, INK); wall(13.5, INK, INK, INK);
+    [[0, 0, 13, 7], [16, -1, 14, 6], [33, 0, 15, 7], [-1, 10, 6, 12], [42, 10, 7, 13], [-1, 25, 5, 13], [0, 41, 15, 7], [18, 43, 12, 6], [43, 26, 6, 9]].forEach(([a, b, w, h], k) => { slab(q, a, b, w, h, [MIST, DUSK, SLATE], (px, py) => ((px * 7 + py * 11 + k) % 29 === 0 ? SLATE : null)); });
+    disc(q, 25, 33, 13, 9, INK); const s = ANIM < 4 ? 0 : 1; tilt(q, 24, 24 + s, 18, 0.2, (a, b) => CHAIR(a, b));
+    for (const [a, b, k] of [[8, 12, 0], [38, 20, 3], [10, 34, 5], [36, 35, 1]]) { const t = (ANIM + k) % 8; if (t < 6) { q(a - 1, b + t - 1, 5, 5, INK); q(a, b + t, 3, 3, DUSK); q(a, b + t, 2, 1, BONE); } }
+  },
+  2: (q) => {      // a steel slide with the washing still on it
+    q(6, 7, 36, 34, INK); form(q, 7, 8, 41, 41, (x, y) => { const t = (y - 8) / 33, l = 7 + t * 7, r = 41 - t * 7; return x < l + 3 - t ? (x < l ? null : y < 14 ? NIGHT : BONE) : x > r - 4 + t ? (x > r ? null : SLATE) : y > 30 ? NIGHT : y < 10 ? NIGHT : (y - ((x - 24) ** 2) / 40 | 0) % 8 === 0 ? SLATE : x < 20 ? MIST : DUSK; }, null);
+    const d = [0, 0, 1, 1, 2, 1, 1, 0][ANIM]; form(q, 24, 12, 41, 34, (x, y) => { const k = y - 13 - d, u = x + 0.5 - 32.5; if (k < 0 || k > 18) return null; const w = k < 3 ? 5.5 : 6 + k * 0.1; if (Math.abs(u) > w || k > 9 && Math.abs(u) < (k - 9) * 0.16 + 0.5) return null; return k < 3 ? (x & 1 ? MIST : BONE) : (x + (k >> 1) * 2) % 5 < 1.5 && k % 4 < 2 ? BONE : u > w - 2 || (u < 0 && u > -1.6 && k > 9) || k > 17 ? WINE : u < 1.6 - w ? ORANGE : RED; });      // boxer shorts
+    form(q, 8, 9, 29, 41, (x, y) => { const k = y - 10 - d; if (k < 0) return null; const leg = x >= 10 && x < 20 && k < 20, foot = k >= 15 && k < 26 && x >= 10 && x < 27 && !(x > 23 && (k < 17 || k > 23)) && !(x < 12 && k > 23); if (!leg && !foot) return null; if (k < 4) return x & 1 ? MIST : BONE; if (x > 21 && foot) return x > 24 ? NAVY : BLUE; if (x < 14 && k > 17) return k > 22 ? NAVY : BLUE; const dark = x > 17 && k < 15 || k > 23; return (k >> 1) % 3 === 0 ? (dark ? NAVY : BLUE) : dark ? DUSK : x < 12 ? BONE : MIST; });      // one enormous sock
+    bar(q, 1, 34, 44, 3, GOLDS, (a, b) => (a % 5 === 0 ? BROWN : null)); form(q, 2, 38, 44, 47, (x, y) => (x < 2 + (y - 38 >> 2) || x >= 44 - (y - 38 >> 2) ? null : ((x >> 2) + (y >> 1)) & 1 ? (x > 36 ? WINE : BROWN) : (x & 3) === 0 ? BROWN : x > 38 ? BROWN : (y & 1) ? ORANGE : GOLD));
+  },
+});
+Object.assign(TOPS.web, {
+  0: (q, x) => {      // a box of matches, open, and one of them can't wait
+    x.clearRect(0, 0, 48, 48); const L = (a, b, c, d, col) => { const n = Math.max(Math.abs(c - a), Math.abs(d - b)); for (let k = 0; k <= n; k++) x.spark(Math.round(a + (c - a) * k / n), Math.round(b + (d - b) * k / n), 2, 2, col); };
+    for (const s of [0, 1]) { const m = a => (s ? 46 - a : a), c = s ? BROWN : GOLD; for (const [a, b, e, f] of [[3, 5, 5, 23], [5, 23, 3, 42], [9, 9, 10, 24]]) L(m(a), b, m(e), f, s ? WINE : BROWN); L(m(1), 1, m(14), 23, c); L(m(0), 23, m(12), 28, c); L(m(1), 45, m(12), 36, c); for (const [a, b] of [[0, 0], [0, 22], [0, 44]]) x.spark(m(a) - (s ? 1 : 0), b, 3, 3, s ? ORANGE : GOLD); }
+    [[13, 15], [20, 10], [27, 13], [34, 16]].forEach(([a, t], k) => { cyl(q, a - 1, t, 3, 14, SNOW); ball(q, a + 0.5, t, 3, 3.5, REDS); q(a - 1, t - 2, 1, 1, BONE); });
+    if (ANIM < 6) blaze(q, 20, 11, ANIM & 1 ? 4 : 3, ANIM & 1 ? 9 : 7, ANIM); else { q(19, 5 - (ANIM - 6) * 2, 2, 2, MIST); q(21, 2, 2, 2, DUSK); }
+    form(q, 8, 22, 40, 27, (a, b) => (b < 24 ? BROWN : NIGHT)); slab(q, 7, 25, 33, 17, [ORANGE, RED, WINE], (a, b) => (b > 36 && b < 41 && a < 36 ? ((a + b) & 1 ? WINE : BROWN) : b === 36 ? WINE : null)); q(40, 24, 3, 18, INK); q(40, 25, 2, 16, WINE);
+    slab(q, 14, 27, 18, 7, [BONE, GOLD, ORANGE]); blaze(q, 23, 33, 2, 5, 0);
+  },
+  1: (q, x) => {      // a dust sheet, and whatever is under it
+    const sway = Math.sin(ANIM * 0.785), corner = (d, r) => (d < r ? r - Math.sqrt(r * r - (r - d) ** 2) : 0);
+    const top = a => (a > 11 && a < 37 ? 6 + corner(Math.min(a - 11, 37 - a), 5) + Math.sin((a - 11) / 26 * 3.14) : a >= 37 || a <= 11 ? 20 + corner(Math.min(a - 2, 46 - a), 4) : 99);
+    form(q, 2, 5, 46, 45, (a, b) => { const x5 = a + 0.5, t = top(x5), u = (b - 6) / 36, sh = Math.round(sway * Math.max(0, u - 0.4) * 1.8), hem = 41 + Math.sin(a * 0.72 + sway) * 1.5; if (b < t || a < 3 || a >= 45 || b > hem) return null;
+      const arm = x5 <= 11 || x5 >= 37, k = b - t; if (b > hem - 1.5) return DUSK; if (k < 1.5) return BONE;
+      if (!arm && b < 26) { const f = Math.sin((a - 24) * 0.42 + (a < 24 ? 1 : -1) * (b - 7) * 0.05); return a > 33 ? DUSK : a < 14 ? BONE : b > 23 ? DUSK : f > 0.75 ? BONE : f < -0.8 ? DUSK : MIST; }
+      if (!arm && b < 30) return a > 34 ? DUSK : b < 28 ? BONE : MIST;
+      if (x5 > 11 && x5 < 12.6 || x5 > 36 && x5 < 37.4) return SLATE; const g = Math.sin((a - sh) * 0.62 + Math.sin(a * 0.3)); return a > 42 ? DUSK : g > 0.6 ? BONE : g < -0.65 ? DUSK : MIST; });
+    if (ANIM > 3) for (const [a, b] of [[41, 13], [44, 9], [5, 14]]) { x.spark(a, b - (ANIM - 4), 2, 2, MIST); }
+  },
+  2: (q, x) => {      // the mother, two of the children, and the rest still packed
+    x.dim(); for (const [a, b, r, s, k] of [[8, 9, 5.5, 6.5, 0]]) { const g = ANIM === k || ANIM === k + 1 ? 0.8 : 0; ball(q, a, b, r + g, s + g, SNOW, (px, py) => ((px + py * 2 + 40) % 9 === 0 || (px - py + 40) % 8 === 0 ? DUSK : null)); }
+    for (const s of [-1, 1]) for (const [a, b, c, d] of [[13, -13, 17, -4], [15, -4, 20, 4], [15, 5, 19, 15], [10, 9, 12, 19]]) { const k = (ANIM + (s > 0 ? 3 : 0)) % 8 === 0 ? 1 : 0; tube(q, [[25 + s * 5, 23 + b * 0.25, 1.5], [25 + s * a, 23 + b - 3 - k, 1.4], [25 + s * c, 23 + d + 2 - k, 1]], [MIST, DUSK, DUSK, SLATE]); }
+    ball(q, 25, 31, 10, 10, [MIST, DUSK, SLATE, NIGHT]); for (let k = 0; k < 9; k++) { const w = Math.abs(k - 4) * 0.8 + 1 | 0; q(25 - w, 27 + k, w * 2, 1, k < 2 ? ORANGE : RED); q(25 + w - 1, 27 + k, 1, 1, WINE); }
+    ball(q, 25, 18, 6, 5, IRON); const shut = ANIM === 6; for (const a of [21, 26]) { q(a, 16, 3, 3, shut ? NIGHT : RED); if (!shut) q(a, 16, 1, 1, BONE); } q(20, 14, 2, 1, GOLD); q(28, 14, 2, 1, GOLD); q(23, 22, 1, 3, BONE); q(26, 22, 1, 3, BONE);
+    const s = ANIM & 1; spr(q, MINISPIDER, 37, 4 + s); spr(q, MINISPIDER, 17, 41 - s);
+  },
+});
+Object.assign(TOPS.water, {
+  0: (q) => {      // frozen over, with somebody already in it
+    for (let y = 0; y < 48; y++) for (let a = 0; a < 48; a++) { const n = Math.sin(a * 0.21 + y * 0.09) + Math.sin(y * 0.27 - a * 0.13 + 2); q(a, y, 1, 1, n > 1.15 ? BONE : n < -1.1 ? BLUE : MIST); }
+    for (const [a, b, w] of [[4, 5, 8], [33, 4, 9], [38, 38, 6], [5, 43, 9], [2, 24, 4]]) { q(a, b, w, 1, BONE); q(a + 2, b + 1, w - 3, 1, BLUE); }
+    for (const P of [[[12, 15], [8, 12], [7, 7], [2, 4]], [[35, 15], [38, 10], [43, 9], [46, 4]], [[11, 33], [6, 35], [5, 41], [1, 45]], [[37, 33], [41, 34], [43, 40], [46, 42]], [[24, 12], [22, 7], [25, 3], [24, 0]]]) for (let k = 0; k < 3; k++) { const [a, b] = P[k], [c, d] = P[k + 1], n = Math.max(Math.abs(c - a), Math.abs(d - b)); for (let j = 0; j <= n; j++) { const px = Math.round(a + (c - a) * j / n), py = Math.round(b + (d - b) * j / n); q(px, py, k ? 1 : 2, 1, NAVY); q(px + (k ? 1 : 2), py + 1, 1, 1, BONE); } }
+    const H = r => [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(k => { const a = k * 0.628 + 0.2, z = r + (k % 2 ? 1.5 : -1); return [24 + Math.cos(a) * z * 1.12, 26 + Math.sin(a) * z * 0.9]; }); poly(q, H(16), BONE, NAVY); poly(q, H(14), (a, b) => (b < 19 ? NIGHT : (b * 3 + a + ANIM) % 13 === 0 ? BLUE : NAVY));
+    const b = [0, 0, 1, 1, 1, 1, 0, 0][ANIM]; tube(q, [[22, 12 + b, 1.6], [26, 9 + b, 2.4], [31, 11 + b, 2.6], [34, 17 + b, 1.6]], REDS); ball(q, 24, 24 + b, 8.5, 10, STEEL, (px, py) => (py > 31 ? null : py === 23 + b || py === 22 + b ? (px > 17 ? INK : null) : px === 24 && py < 22 + b ? DUSK : px > 24 && (px === 27 || px === 30) && py > 25 + b && py < 29 + b ? INK : null)); q(16, 21 + b, 17, 1, GOLD);
+    q(12, 32, 24, 5, NAVY); q(14, 32, 20, 1, BONE); q(13, 34, 7, 1, BLUE); q(24, 35, 9, 1, BLUE); for (const [a, k] of [[14, 0], [33, 4]]) { const t = (ANIM + k) % 8; if (t < 4) { q(a, 30 - t, 2, 2, BLUE); q(a, 30 - t, 1, 1, BONE); } }
+  },
+  1: (q, x, i) => {      // a dynamo on a raft
+    const w = ANIM % 4; for (const [a, b, n] of [[0, 44, 48], [2 + w, 47, 12], [30 - w, 47, 14]]) q(a, b, n, 1, GREEN); bar(q, 3, 38, 42, 6, WOOD, (a, b) => ((a - 3) % 11 === 10 ? INK : (a * 3 + b) % 17 === 0 ? WINE : null));
+    for (const s of [0, 1]) { const m = a => (s ? 47 - a : a), P = [[10, 24], [5, 27], [3, 33], [3, 42]].map(([a, b]) => [m(a) + 0.5, b, 1.1]); tube(q, P, [DUSK, SLATE, NIGHT]); q(m(3), 43 - (ANIM % 4) * 2, 1, 2, BONE); }
+    slab(q, 9, 18, 30, 19, [MIST, SLATE, NIGHT], (a, b) => (b > 31 && b < 36 ? ((a - 11) % 4 < 2 && b > 32 && b < 35 && a < 38 && a > 10 ? ((a - 11 >> 2) === ANIM % 7 ? BONE : GOLD) : NIGHT) : b === 19 || a === 10 ? DUSK : null));
+    for (const a of [12, 31]) { cyl(q, a + 1, 2, 3, 15, COPPER); for (let k = 0; k < 3; k++) cyl(q, a - 1, 6 + k * 4, 7, 2, IVORY); }
+    ball(q, 24, 25, 8, 7, GOLDS); for (const [a, b, w2, h] of [[24, 19, 3, 3], [22, 22, 3, 3], [20, 25, 8, 2], [24, 27, 2, 3], [22, 29, 2, 2]]) q(a, b, w2, h, INK);
+    for (let k = 0; k < 13; k++) { const y = 2 + [0, 3, 1, 4, 2][(k + ANIM * 2) % 5]; q(18 + k, y, 1, 3, k & 1 ? BLUE : BONE); }
+  },
+});
+Object.assign(TOPS.oil, {
+  1: (q, x) => {      // the good polish, and a cloth
+    x.clearRect(0, 0, 48, 48); disc(q, 24, 40, 22, 7, NIGHT); disc(q, 24, 40, 20, 5, NAVY); q(5, 39, 6, 1, BLUE); q(8, 41, 7, 1, BONE); q(33, 42, 8, 1, BLUE);
+    form(q, 7, 18, 39, 42, (a, b) => { const u = (a + 0.5 - 23) / 16; if (Math.abs(u) > 1 || b > 36 + Math.sqrt(1 - u * u) * 5) return null; const s = Math.sqrt(1 - u * u) * 5, y = b - s, d = -u * 0.8 + 0.12; if (y > 21 && y < 31) { const v = Math.floor(y); const g = ['1...1..1..1.1', '1...1.1.1.1.1', '1.1.1.111..1.', '11.11.1.1.1.1', '1...1.1.1.1.1'][v - 23]; return v === 21 || v === 30 ? BONE : g && g[a - 14] === '1' ? BONE : tone(REDS, d); } return tone(GOLDS, d); });
+    ball(q, 23, 18, 17, 7, STEEL); disc(q, 23, 18, 14, 5, INK); disc(q, 23, 19, 13, 4, NAVY); disc(q, 22, 19, 11, 3, BLUE); q(14, 17, 8, 1, BONE); q(12, 18, 4, 1, BONE);
+    const s = Math.round(Math.sin(ANIM * 0.785)); form(q, 24, 7, 47, 33, (a, b) => { const top = 9 + (a - 25) * 0.12 + Math.sin(a * 0.7) * 1.1, bot = a < 32 ? 19 + (a - 24) * 1.1 : 29 + Math.sin(a * 0.9 + s) * 1.5; if (b < top || b > bot || a < 25 || a > 44 + (b > 20 ? s : 0)) return null; const f = Math.sin(a * 0.7 + (b - 8) * 0.08), c = ((a - 25 >> 2) & 1) + ((b - 8 >> 2) & 1); return c === 2 ? (f < -0.3 ? WINE : RED) : c === 1 ? (f < -0.5 ? WINE : f > 0.6 ? ORANGE : RED) : f < -0.4 ? MIST : BONE; });
+    const P = [[7, 10], [17, 5], [5, 27], [42, 38]][ANIM >> 1]; flare(q, P[0], P[1], ANIM & 1 ? 2 : 4);
+  },
+  2: (q, x) => {      // it was here before the house
+    x.clearRect(0, 0, 48, 48); disc(q, 24, 37, 23, 10, INK); disc(q, 24, 37, 21, 8, NIGHT); disc(q, 19, 35, 13, 4, SLATE); disc(q, 20, 36, 12, 4, NIGHT); q(6, 36, 7, 1, PLUM);
+    const w = Math.sin(ANIM * 0.785); for (const s of [-1, 1]) { const P = [], n = 22; for (let k = 0; k <= n; k++) { const u = k / n; let a, b; if (u < 0.6) { const t = u / 0.6; a = 17 + Math.sin(t * 2.4) * 2.5; b = 41 - t * 27; } else { const t = (u - 0.6) / 0.4 * 4.4; a = 13.5 + Math.cos(t) * 5.2 + w * 0.8 * s; b = 13 - Math.sin(t) * 6.4; } P.push([24 + s * a, b, 5 - u * 3.9]); }
+      tube(q, P, LEAF); for (let k = 1; k < 17; k += 2) { const [a, b, r] = P[k]; if (r > 1.6) { q(Math.round(a - s * (r - 1.6)) - 1, Math.round(b), 2, 2, k % 4 === 1 ? BONE : MIST); } } disc(q, 24 + s * 17, 42, 7, 3, INK); disc(q, 24 + s * 17, 42, 5, 2, SLATE); }
+    ball(q, 24, 32, 12, 10, LEAF); const shut = ANIM === 5; ball(q, 24, 33, 9.5, shut ? 2 : 7, shut ? [MOSS] : IVORY); if (!shut) { const g = Math.round(w); ball(q, 24 + g, 33, 5, 6, [GOLD, ORANGE, ORANGE, RED], null, WINE); q(23 + g, 29, 2, 9, INK); q(20 + g, 30, 2, 2, BONE); } for (let k = 0; k < 5; k++) q(14 + k * 5, 24 - [0, 2, 3, 2, 0][k], 1, 2, INK);
+  },
+});
+const TNT = ['111.1..1.111', '.1..11.1..1.', '.1..1.11..1.', '.1..1..1..1.'];
+Object.assign(TOPS.keg, {
+  0: (q, x, i) => {      // friends of the keg, and a sign to be safe
+    q(17, 26, 14, 12, BROWN); for (const a of [20, 24, 28]) q(a, 26, 1, 12, WINE); q(17, 37, 14, 1, WINE);
+    for (const a of [2, 32]) { form(q, a, 28, a + 14, 46, (px, py) => { const v = (py - 37) / 9, w = 7 - v * v * 1.4, u = (px + 0.5 - a - 7) / w; if (Math.abs(u) > 1) return null; const c = py - 28; return c === 3 || c === 4 || c === 13 || c === 14 ? tone(STEEL, -u * 0.8 + 0.1) : (px - a) % 4 === 3 && c > 1 ? WINE : tone(WOOD, -u * 0.8 + 0.1); }); q(a + 3, 34, 8, 6, INK); q(a + 4, 35, 6, 4, RED); q(a + 5, 36, 1, 1, BONE); q(a + 8, 36, 1, 1, BONE); q(a + 6, 38, 2, 1, BONE); }
+    for (const [a, h] of [[7, 23], [38, 23]]) { cyl(q, a, h, 3, 5, IVORY); q(a, h - 3 - (ANIM & 1), 3, 3, ORANGE); q(a + 1, h - 3, 1, 2, GOLD); }
+    q(15, 11, 1, 6, BONE); q(32, 11, 1, 6, BONE); tilt(q, 24, 21, 15, 0, (a, b) => { if (Math.abs(a) > 12 || Math.abs(b) > 5) return null; const t = TNT[Math.floor(b + 2)]; if (t && t[Math.floor(a + 6)] === '1') return INK; return b < -4 || a < -11 ? BONE : b > 4 || a > 10 ? ORANGE : GOLD; });
+  },
+  1: (q) => {      // the whole drawer
+    const j = [0, 0, 0, 0, 0, 0, 1, 0][ANIM]; q(5, 22, 38, 8, INK); form(q, 6, 23, 42, 30, (a, b) => (b < 25 ? NIGHT : INK), null);
+    const knife = (a, y) => { form(q, a, y, a + 4, y + 16, (px, py) => { const k = py - y; return k < 11 ? (px === a && k < 2 ? null : px < a + 1 ? BONE : px < a + 3 ? (k < 1 ? null : MIST) : null) : px < a + 3 ? (px > a + 1 ? WINE : BROWN) : null; }); }, fork = (a, y) => form(q, a, y, a + 5, y + 16, (px, py) => { const k = py - y, d = px - a; return k < 5 ? (d % 2 === 0 ? BONE : null) : k < 7 ? (d > 3 ? DUSK : d > 2 ? MIST : BONE) : d === 2 ? MIST : null; }), spoon = (a, y) => { cyl(q, a + 2, y + 6, 1, 11, [MIST]); ball(q, a + 2.5, y + 4, 2.5, 4, STEEL); };
+    fork(11, 12 - j); knife(5, 14 + j); spoon(18, 13 + j); knife(25, 10 - j); fork(30, 13 + j); spoon(37, 14 - j);
+    slab(q, 2, 28, 42, 17, [ORANGE, BROWN, WINE], (a, b) => (b === 31 && a > 4 && a < 41 || a === 4 && b > 30 && b < 42 ? WINE : (b === 42 && a > 4 && a < 41) || (a === 40 && b > 31 && b < 43) ? ORANGE : b > 32 && b < 42 && a > 5 && a < 39 && Math.floor(Math.sin(a * 0.22 + b) * 2 + b * 1.4) % 4 === 0 && (a + b * 3) % 11 > 2 ? WINE : null));
+    q(16, 34, 14, 7, INK); bar(q, 17, 35, 12, 3, GOLDS); q(17, 37, 2, 3, ORANGE); q(27, 37, 2, 3, BROWN);
+  },
+});
+Object.assign(TOPS.icebox, {
+  0: (q, x, i, g) => {      // ice up both sides, and a new resident
+    const [x0, y0, x1] = g.b, [ex, ey] = g.f, c = (x0 + x1) >> 1, t = 17, s = ANIM === 3 ? 1 : ANIM === 4 ? -1 : 0; q(ex - 8, ey - 8, 17, 17, BLUE); if (g === ICEBOX.iceboxU) q(x0 + 2, 20, 8, 18, BLUE);
+    shard(q, x0 + 3, 20, 9, 26, true); shard(q, Math.max(4, x0 - 2), 33, 6, 13, true); shard(q, x1 - 3, 27, 8, 19, true);
+    const COAT = [DUSK, SLATE, NIGHT, NIGHT]; tube(q, [[c - 7 + s, t + 11, 2], [c - 10 + s, t + 17, 2.2], [c - 10 + s, t + 21, 1.3]], COAT); tube(q, [[c + 7 + s, t + 11, 2], [c + 10 + s, t + 17, 2.2], [c + 10 + s, t + 21, 1.3]], COAT); for (const a of [c - 6, c + 2]) bar(q, a, t + 27, 6, 3, [GOLD, ORANGE, BROWN]);
+    ball(q, c + s, t + 16, 9, 12, COAT); ball(q, c + 1 + s, t + 17.5, 6, 9, IVORY, null, null); ball(q, c + s, t + 5, 7, 7, COAT); q(c - 4 + s, t + 3, 3, 5, BONE); q(c + 1 + s, t + 3, 4, 5, BONE); q(c + 4 + s, t + 5, 1, 3, MIST); if (ANIM === 6) { q(c - 3 + s, t + 5, 2, 1, INK); q(c + 2 + s, t + 5, 2, 1, INK); } else { q(c - 3 + s, t + 4, 2, 3, INK); q(c + 2 + s, t + 4, 2, 3, INK); q(c - 3 + s, t + 4, 1, 1, BONE); q(c + 2 + s, t + 4, 1, 1, BONE); } poly(q, [[c - 2 + s, t + 7], [c + 4 + s, t + 7], [c + 1 + s, t + 12]], (a, b) => (b < t + 9 ? GOLD : ORANGE)); q(c - 6 + s, t + 11, 13, 3, RED); q(c - 6 + s, t + 11, 9, 1, ORANGE); q(c + 5 + s, t + 12, 2, 2, WINE); q(c + 3 + s, t + 14, 3, 6, INK); q(c + 3 + s, t + 14, 2, 5, RED);      // it brought a scarf
+  },
+  1: (q, x, i, g) => {      // the door is off, and it is loaded
+    const [x0, y0, x1] = g.b, l = x0 + 2, w = x1 - x0 - 6; x.clearRect(0, 45, 48, 3); form(q, l, 15, l + w, 45, (a, b) => { const e = Math.min(a - l, l + w - 1 - a, b - 15, 44 - b), n = 1.6 + Math.sin(a * 0.9 + b * 0.7) * 1.1; return e < n ? (b < 18 || a < l + 3 ? BONE : MIST) : e < n + 1 ? BLUE : b > 36 ? NIGHT : NAVY; });
+    bar(q, l + 2, 37, w - 4, 2, STEEL); bar(q, l, 19, w, 3, GOLDS);
+    for (let k = 0; k * 6 + 6 < w; k++) { const a = l + 5 + k * 6, d = i === 3 && k % 2 ? 6 : k === ANIM - 3 ? 1 : 0; shard(q, a, 23 + d, 5, 13, false); } flare(q, l + 5 + (ANIM % 4) * 6, 26, ANIM & 1 ? 1 : 2);
+  },
+  2: (q, x, i, g) => {      // a very large snowball. It has picked somebody up
+    const [x0, y0, x1] = g.b, c = (x0 + x1) >> 1, k = [0, 1, 1, 0, 0, -1, -1, 0][ANIM];
+    x.clearRect(0, 43, 48, 5); if (g === ICEBOX.iceboxU) q(5, 43, 36, 1, INK);
+    for (const z of [-1, 1]) { const u = z * k; tube(q, [[c + z * 9, 27, 2.4], [c + z * 14, 21 - u, 2.2]], BLUES); ball(q, c + z * 14.5, 18 - u, 3, 3.2, REDS); }
+    ball(q, c, 32.5, 14.5, 12, [BONE, BONE, MIST, MIST, BLUE]); for (const [a, b, w] of [[-9, 36, 4], [3, 40, 5], [5, 32, 3]]) q(c + a, b, w, 1, DUSK);
+    ball(q, c, 18, 6.5, 6.5, [GOLD, ORANGE, ORANGE, BROWN]); bar(q, c - 7, 15, 14, 5, [BONE, BLUE, NAVY]); q(c - 4, 16, 3, 1, BONE); q(c - 1, 15, 1, 5, INK); q(c - 2, 22, 4, 2, INK); q(c - 1, 22, 2, 1, RED);
+    form(q, c - 7, 7, c + 7, 14, (a, b) => { const d = (a + 0.5 - c) / 7, v = (b - 14) / 7.5; return d * d + v * v > 1 ? null : b > 11 ? (a & 1 ? MIST : BONE) : tone(REDS, -d * 0.6 - v * 0.5 - 0.1); }); ball(q, c + (k > 0 ? 1 : 0), 6, 2.4, 2.4, IVORY);
+    form(q, c - 9, 23, c + 9, 27, (a, b) => (b >= 25 - (a % 5 === 0 ? 1 : a % 3 === 0 ? 2 : 0) && Math.abs(a + 0.5 - c) < 8 ? BONE : null), null);
+    x.clearRect(0, 46, 48, 2); tilt(q, c, 34, 19, -0.16, (a, b) => { const bend = a > 11 ? (a - 11) ** 2 * 0.14 : 0, v = b + bend; return Math.abs(v) < 1.9 && a > -16 && a < 17 ? (v < -0.7 ? BONE : v < 0.8 ? GOLD : ORANGE) : null; }); slab(q, c - 3, 31, 6, 5, [BLUE, NAVY, NIGHT]);
+  },
+});
+Object.assign(TOPS.spores, {
+  0: (q, x, i) => {      // the pipe that started it
+    bar(q, 0, 2, 48, 8, STEEL); for (const a of [4, 35]) { bar(q, a, 1, 7, 10, STEEL); q(a + 1, 3, 1, 1, INK); q(a + 5, 8, 1, 1, INK); } form(q, 19, 3, 30, 10, (a, b) => (Math.abs(a - 24) + Math.abs(b - 6) * 1.6 < 6 ? (b > 5 ? GREEN : INK) : null)); for (const [a, b] of [[17, 3], [30, 8], [28, 2]]) q(a, b, 2, 1, INK);
+    const d = ANIM; tube(q, [[24, 9, 2], [24, i > 3 ? 18 : 13, 1.3]], LEAF); for (const a of [6, 43]) { const t = (d + (a > 9 ? 4 : 0)) % 8; if (t < 3) { x.spark(a, 12 + t * 2, 2, 2, GREEN); x.spark(a, 12 + t * 2, 1, 1, BONE); } }
+    const u = k => Math.sin(ANIM * 0.785 + k) * 0.7, G = [GREEN, GREEN, GREEN, MOSS]; for (const [a, b, r, k] of [[37, 40, 6, 1], [30, 43, 4, 2], [20, 42, 5, 3], [9, 39, 7, 0], [15, 44, 4, 4], [42, 44, 4, 5]]) ball(q, a, b + u(k), r + u(k) * 0.6, r * 0.85, G, (px, py, s, t) => (s < -0.2 && t < -0.45 && s * s + t * t < 0.6 ? GOLD : null), MOSS); for (const [a, b, k] of [[3, 29, 0], [44, 31, 3], [28, 35, 5]]) { const t = (ANIM + k) % 8; if (t < 5) { q(a, b - t, 3, 3, MOSS); q(a, b - t, 2, 2, GREEN); } }
+  },
+  1: (q) => {      // they have been watching
+    for (const [cx, s] of [[17, 1], [31, -1]]) { ball(q, cx, 20, 7, 7, IVORY, (px, py, u, v) => { const r = Math.hypot(u, v) * 7, t = s * Math.atan2(v, u) / 6.283 + r / 3.4 - ANIM / 8; return r < 5.8 && (r < 1 || ((t % 1) + 1) % 1 < 0.42) ? PLUM : null; }); }
+    form(q, 17, 29, 32, 37, (a, b) => { const u = (a + 0.5 - 24.5) / 7.5; return b < 29.5 + Math.abs(u) * -1 + 1 || b > 30 + Math.sqrt(Math.max(0, 1 - u * u)) * 6 ? null : b < 32 ? BONE : b > 33 && Math.abs(u) < 0.5 ? RED : WINE; });
+    for (const [a, b, c, d, k] of [[5, 10, PLUM, WINE, 0], [24, 8, GREEN, MOSS, 3], [42, 8, PLUM, WINE, 5]]) { const t = (ANIM + k) % 8, y = b - (t >> 1); ball(q, a, y, 2.6, 2.6, [BONE, c, c, d]); }
+  },
+  2: (q, x) => {      // the size of a small cow, with calves
+    x.clearRect(0, 0, 48, 48);
+    const s = [0, 0, 1, 1, 1, 1, 0, 0][ANIM]; disc(q, 25, 43, 21, 4, INK); for (let a = 5; a < 46; a += 3) { q(a, 41 - (a * 7) % 4, 1, 5, a % 2 ? GREEN : MOSS); }
+    ball(q, 26, 26, 19 + s * 0.5, 17 + s, [BONE, MIST, MIST, DUSK]); for (const [a, b] of [[15, 20], [21, 17], [27, 19], [33, 17], [12, 27], [19, 25], [36, 24], [29, 27], [22, 33], [34, 33], [14, 34]]) { q(a, b, 2, 2, DUSK); q(a, b, 1, 1, BONE); q(a + 2, b + 1, 1, 2, SLATE); }
+    form(q, 19, 7 - s, 34, 13, (a, b) => { const u = Math.abs(a + 0.5 - 26.5) / 7.5; return b < 8 - s + (a % 3) || u > 1 || b > 12 - u * 3 ? null : b > 9 && u < 0.7 ? WINE : MIST; }); for (const [a, k] of [[23, 0], [28, 3], [25, 5]]) { const t = (ANIM + k) % 8; ball(q, a + (t & 1), 9 - t * 0.6, 1.6 + t * 0.15, 1.6 + t * 0.15, [GREEN, GREEN, MOSS], null, MOSS); }
+    ball(q, 7, 38, 5.5, 5, SNOW); q(6, 34, 3, 1, WINE); ball(q, 15, 42, 4, 3.5, SNOW); q(14, 39, 2, 1, WINE); q(4, 37, 1, 1, DUSK); q(9, 39, 1, 1, DUSK);
+  },
+});
+Object.assign(TOPS.lamp, {
+  0: (q, x) => {      // cut glass, above and below
+    x.clearRect(0, 5, 48, 31); cyl(q, 22, 3, 4, 8, GOLDS); const ring = back => form(q, 2, 16, 46, 28, (a, b) => { const u = (a + 0.5 - 24) / 21, v = (b + 0.5 - 21.5) / 5.4, r = u * u + v * v; if (r > 1 || r < 0.5 || (b < 21) !== back) return null; return back ? BROWN : tone(GOLDS, -u * 0.8 + 0.15 - v * 0.3); });
+    ring(true); for (const [a, y, w, h] of [[8, 9, 7, 13], [40, 9, 7, 13], [16, 6, 7, 17], [32, 6, 7, 17], [24, 2, 9, 22]]) shard(q, a, y, w, h, true); ring(false);
+    for (const [a, y, h] of [[7, 24, 9], [15, 27, 12], [33, 27, 12], [41, 24, 9]]) { shard(q, a, y, 6, h, false); } form(q, 19, 28, 29, 46, (a, b) => { const k = b - 28, u = k < 5 ? 1.5 + k * 0.7 : 4.8 - (k - 5) * 0.37, d = a + 0.5 - 24; return Math.abs(d) > u ? null : d < -u * 0.3 ? ORANGE : d < u * 0.4 ? RED : WINE; }); q(22, 31, 1, 3, BONE);
+    const P = [[7, 13], [15, 11], [23, 7], [31, 11], [39, 13], [33, 31], [23, 33], [15, 31]][ANIM]; flare(q, P[0], P[1], 2);
+  },
+  2: (q, x) => {      // a pulley, a counterweight, and an up arrow
+    x.clearRect(0, 0, 48, 12); bar(q, 0, 0, 48, 4, IRON); const a0 = ANIM * 0.393; for (const [a, b] of [[17, 8], [30, 8]]) q(a, b, 1, 13, BONE); q(8, 4, 17, 1, BONE);
+    ball(q, 24, 9, 8, 8, GOLDS); ball(q, 24, 9, 5.5, 5.5, [SLATE, SLATE, NIGHT], (px, py) => { const u = px + 0.5 - 24, v = py + 0.5 - 9, r = Math.atan2(v, u) + a0; return Math.abs(Math.sin(r * 2)) < 0.36 ? GOLD : null; }, BROWN); ball(q, 24, 9, 2, 2, STEEL);
+    ball(q, 6, 7, 3.4, 3.4, GOLDS); ball(q, 6, 7, 1, 1, [INK], null, null); const b = Math.round(Math.sin(ANIM * 0.785) * 1.5); q(3, 9, 1, 15 + b, BONE); q(4, 9, 1, 15 + b, DUSK); q(1, 22 + b, 6, 4, INK); q(2, 23 + b, 4, 2, GOLD); for (let k = 0; k < 3; k++) cyl(q, 1, 26 + b + k * 5, 9, 4, STEEL);
+    slab(q, 37, 6, 10, 13, [MIST, DUSK, SLATE]); q(38, 7, 8, 11, NIGHT); q(41, 3, 2, 3, MIST); const u = ANIM < 5; for (let k = 0; k < 4; k++) q(41 - k, 9 + k, k * 2 + 2, 1, u ? GREEN : MOSS); q(41, 13, 2, 4, u ? GREEN : MOSS); if (u) q(41, 9, 1, 2, BONE);
+  },
+});
+Object.assign(TOPS.spikes, {
+  1: (q, x, i, t, m, f) => {      // a doormat over the plate; it is flung aside while they jab. Trim and tips follow the final
+    const trim = [RED, ORANGE, BLUE][f], dark = [WINE, BROWN, NAVY][f], tip = f === 1 ? COPPER : STEEL, bristle = (a, b) => ((a * 5 + b * 3) % 11 === 0 ? ORANGE : (a * 3 + b * 7) % 9 === 0 ? WINE : BROWN);
+    if (i === 3 || i < 1 || i > 3) q(3, 41, 42, 4, INK);
+    if (i === 3) { bar(q, 3, 21, 42, 8, WOOD, (a, b) => (a < 5 || a > 42 ? trim : null)); form(q, 4, 30, 44, 42, (a, b) => { const e = Math.min(a - 4, 43 - a, 41 - b); return e === 2 || e === 3 ? trim : bristle(a, b); }); for (let k = 0; k < 10; k++) q(5 + k * 4, 43, 2, 3, trim); q(5, 23, 38, 1, WOOD[1]); return; }
+    if (i >= 1 && i < 3) { bar(q, 3, 37, 41, 9, WOOD, (a, b) => (a < 5 || a > 41 ? trim : b > 38 && b < 43 && (a - 8) % 9 < 5 && a > 8 && a < 38 ? GOLD : null)); return; }
+    for (let k = 0; k < 10; k++) for (const y of [6, 40]) { q(5 + k * 4, y, 2, 4, INK); q(5 + k * 4, y, 1, 3, trim); q(6 + k * 4, y, 1, 3, dark); }
+    form(q, 4, 9, 44, 40, (a, b) => { if (a + b > 80) return null; const e = Math.min(a - 4, 43 - a, b - 9, 39 - b); return e === 2 || e === 3 ? (a > 39 || b > 35 ? dark : trim) : e === 0 && (b === 39 || a === 43) ? WINE : bristle(a, b); });
+    poly(q, [[44, 36], [40, 40], [37, 35]], (a, b) => (a + b > 74 ? GOLD : ORANGE));
+    const hi = ['1.1.1.1', '1.1...1', '111.1.1', '1.1.1..', '1.1.1.1']; hi.forEach((r, y) => { for (let k = 0; k < r.length; k++) if (r[k] === '1') { q(14 + k * 3, 18 + y * 3, 3, 3, WINE); } }); hi.forEach((r, y) => { for (let k = 0; k < r.length; k++) if (r[k] === '1') { q(13 + k * 3, 17 + y * 3, 3, 3, GOLD); q(13 + k * 3, 17 + y * 3, 3, 1, BONE); } });
+    for (const [a, b] of [[39, 14], [9, 29], [30, 36]]) { disc(q, a, b + 5, 4, 2, INK); form(q, a - 2, b - 3, a + 2, b + 5, (px, py) => { const k = py - b + 3, w = 0.6 + k * 0.24, d = px + 0.5 - a; return Math.abs(d) > w ? null : d < 0 ? (k < 3 && !f ? RED : tip[0]) : tip[2]; }); }
+  },
+  2: (q, x, i) => {      // a big boot on a spring, for showing people out; it kicks up as the spikes jab
+    x.wipe(6, 6, 36, 36, 6, 12); const up = i >= 1 && i <= 3 ? 0 : -3; for (let k = 0; k < (up ? 3 : 4); k++) { const y = 45 - k * 3 | 0; form(q, 11, y - 3, 35, y + 2, (a, b) => { const u = (a + 0.5 - 23) / 11, v = (b + 0.5 - y) / 2.2, r = u * u + v * v; return r > 1 || r < 0.36 ? null : tone(STEEL, -u * 0.7 + (v > 0 ? 0.35 : -0.5)); }); }
+    const y = -up; poly(q, [[9, 28 + y], [41, 28 + y], [44, 31 + y], [44, 35 + y], [9, 35 + y]], (a, b) => (b > 32 + y ? NIGHT : b < 29 + y ? DUSK : SLATE)); for (let a = 11; a < 42; a += 5) q(a, 34 + y, 2, 1, INK);
+    form(q, 9, 2 + y, 45, 29 + y, (a, b) => { const k = b - y, u = a + 0.5; let l = 9.5 + (k > 8 && k < 20 ? 1 : 0), r; if (k < 14) r = 27; else { const t = (k - 14) / 14; r = 27 + Math.sqrt(Math.max(0, 1 - (1 - Math.min(1, t * 1.5)) ** 2)) * 16; } if (u < l || u > r || k > 28) return null; const w = (u - l) / (r - l); if (k > 15 && u > 34) { const d = Math.hypot(u - 36, (k - 19) * 1.1); return d < 2.6 ? BONE : d < 5 ? GOLD : k > 25 ? BROWN : ORANGE; } return w < 0.12 ? ORANGE : k > 25 || w > 0.86 && k < 14 ? WINE : k > 14 && k < 17 && u > 26 ? ORANGE : u < 15 && k > 20 ? WINE : BROWN; });
+    bar(q, 7, 1 + y, 22, 5, SNOW, (a, b) => ((a * 3 + b * 5) % 7 === 0 ? DUSK : null)); for (let k = 0; k < 4; k++) { q(19, 9 + k * 4 + y, 9, 3, INK); q(20, 9 + k * 4 + y, 7, 1, BONE); q(20, 10 + k * 4 + y, 7, 1, MIST); }
+  },
+});
+Object.assign(TOPS.vent, {
+  0: (q) => {      // a red gas bottle strapped along the top, with its valve and hose
+    q(4, 14, 30, 2, INK); tube(q, [[37, 7, 2], [42, 9, 2], [42, 15, 2], [38, 19, 2]], IRON); slab(q, 35, 18, 6, 4, [BONE, ORANGE, BROWN]); bar(q, 4, 1, 30, 12, REDS); q(3, 3, 1, 8, INK); for (const a of [9, 26]) { bar(q, a, 0, 3, 14, STEEL); q(a + 1, 12, 1, 2, INK); }
+    tilt(q, 19, 7, 8, -LIT * Math.PI / 2, (a, b) => (b < -5 || b > 5 || Math.abs(a) > (b + 5.6) * 0.62 ? null : Math.abs(a) < 1 && (b > -2 && b < 2 || b > 3 && b < 4) ? INK : b > 4 ? ORANGE : GOLD)); bar(q, 34, 3, 4, 8, GOLDS); q(35, 0, 3, 3, INK); q(33, 0, 7, 2, RED); q(33, 0, 4, 1, ORANGE);
+  },
+  1: (q, x, i) => {      // hearth bellows: two boards with handles, thick canvas folds, a brass nozzle; they close when it blows
+    const shut = i >= 3 && i <= 5, cy = 34, H = k => (shut ? 6 : 11) - k * (shut ? 0.12 : 0.36), [, ly] = sun();
+    for (const s of [-1, 1]) tube(q, [[12, cy + s * (H(0) - 1), 2], [4, cy + s * (H(0) + 0.5), 2]], WOOD); form(q, 10, cy - 12, 33, cy + 12, (a, b) => { const k = a - 10, h = H(k), v = b + 0.5 - cy; if (Math.abs(v) > h) return null; if (Math.abs(v) > h - 3) return Math.abs(v) > h - 1 && v * ly > 0 ? ORANGE : v * ly > 0 ? BROWN : WINE; const c = (k + (Math.abs(v) > h * 0.5 ? 0 : 1)) % 5; return c === 4 ? INK : c === 0 ? BONE : c < 3 ? MIST : DUSK; });
+    for (const k of [3, 11]) for (const s of [-1, 1]) q(12 + k, Math.round(cy + s * (H(k) - 1.5)) - (s > 0 ? 0 : 1), 2, 2, GOLD); bar(q, 32, cy - 5, 3, 10, REDS); poly(q, [[35, cy - 4], [42, cy - 2], [42, cy + 2], [35, cy + 4]], (a, b) => ((b < cy) === (ly < 0) ? GOLD : ORANGE)); bar(q, 41, cy - 4, 2, 8, STEEL);
+  },
+});
+Object.assign(TOPS.coil, {
+  0: (q, x, i) => {      // a warning sign, for legal reasons
+    x.clearRect(10, 13, 28, 25); cyl(q, 14, 13, 20, 25, [DUSK, SLATE, SLATE, NIGHT], (a, b) => (b % 4 === 0 ? INK : null)); cyl(q, 23, 11, 2, 6, STEEL);
+    poly(q, [[24, 15], [41, 43], [7, 43]], (a, b) => { const l = (43 - b) * 0.607 + 7, e = Math.min(a - l, 48 - l - a, 43 - b); return e < 1.6 ? (a < 24 && b < 41 ? BONE : ORANGE) : e < 3.2 ? INK : a > 30 || b > 38 ? ORANGE : GOLD; });
+    for (const [a, b, w, h] of [[24, 24, 4, 2], [23, 26, 4, 2], [22, 28, 4, 2], [21, 30, 7, 2], [24, 32, 3, 2], [23, 34, 3, 2], [22, 36, 2, 2]]) q(a, b, w, h, INK);
+    const on = i >= 3; if (on || ANIM === 2 || ANIM === 6) for (const s of [0, 1]) for (const [a, b] of [[8, 22], [10, 24], [8, 26], [11, 28], [6, 30]]) x.spark(s ? 46 - a : a, b, 2, 2, on ? BONE : BLUE);
+  },
+  1: (q, x, i) => {      // a horseshoe magnet hung on the front, wound with copper
+    const cx = 24, cy = 27, on = i >= 3; form(q, 10, 14, 38, 45, (a, b) => { const u = a + 0.5 - cx, v = b + 0.5 - cy, r = Math.hypot(u, Math.min(0, v)); if (r > 13 || r < 5.6) return null; const d = v < 0 ? ((r - 9.3) / 3.7) * ((u * -0.6 + v * -0.8) / r) : ((Math.abs(u) - 9.3) / 3.7) * (u < 0 ? 0.75 : -0.75); if (b > 38) return tone(on ? [BONE, BONE, BLUE, BLUE] : STEEL, d + 0.15); return b > 30 && b < 37 ? (b % 2 ? BROWN : u > 0 && Math.abs(u) > 10 || u < 0 && Math.abs(u) < 7.5 ? ORANGE : GOLD) : tone(REDS, d + 0.12); });
+    q(15, 19, 3, 2, BONE); q(14, 21, 2, 3, BONE); for (const a of [11, 30]) { q(a, 30, 7, 1, INK); q(a, 37, 7, 1, INK); q(a, 38, 7, 1, INK); }
+    if (on || ANIM % 4 === 1) for (const y of on ? [32, 37, 42] : [41]) for (let k = 0; k < 10; k++) q(19 + k, y + [0, 1, 2, 1, 0, 1][(k + i + ANIM) % 6] - 1, 1, 2, on ? (k & 1 ? BONE : GOLD) : BLUE);
+  },
+  2: (q, x, i) => {      // its own weather, and a battery to keep it in
+    const on = i >= 3; x.clearRect(0, 0, 48, 17); for (const s of [0, 1]) tube(q, [[s ? 31 : 10, 28, 1.2], [s ? 38 : 5, 24, 1.2], [s ? 34 : 12, 18, 1.2]], s ? REDS : IRON);
+    cyl(q, 13, 26, 5, 5, STEEL); cyl(q, 26, 26, 5, 5, GOLDS); slab(q, 7, 30, 28, 15, [GREEN, MOSS, NIGHT], (a, b) => (b < 33 ? (a > 31 ? MOSS : GREEN) : b > 41 ? (a > 31 ? INK : SLATE) : null)); q(9, 31, 4, 1, BONE); q(10, 37, 5, 2, BONE); q(27, 37, 5, 2, GOLD); q(28, 35, 2, 6, GOLD); q(28, 36, 3, 1, GOLD);
+    q(18, 34, 7, 8, INK); if (on) q(19, 35, 5, 6, BONE); else for (let k = 0; k <= (ANIM >> 1); k++) if (k < 3) q(19, 39 - k * 2, 5, 1, k > 1 ? BONE : GOLD);
+    const h = Math.round(Math.sin(ANIM * 0.785) * 0.8); if (on || ANIM === 7) poly(q, [[25, 14], [31, 14], [28, 20], [32, 20], [22, 31], [25, 22], [21, 22]], on ? BONE : GOLD);
+    const C = [[12, 9, 7, 6], [22, 6, 9, 7], [34, 8, 9, 6], [40, 11, 5, 4], [7, 11, 5, 4], [24, 11, 14, 4]]; const [lx, ly] = sun(); form(q, 0, -1, 48, 17, (a, b) => { let z = null; for (const [cx, cy, rx, ry] of C) { const u = (a + 0.5 - cx - h) / rx, v = (b + 0.5 - cy) / ry, r = u * u + v * v; if (r < 1 && (z == null || r < z[0])) z = [r, u * lx + v * ly]; } return z == null ? null : b > 12 ? NIGHT : b > 10 ? SLATE : tone(on ? [BONE, BONE, MIST, DUSK] : [BONE, MIST, DUSK, SLATE], z[1] + 0.05); });
   },
 });
 
@@ -6079,11 +6195,13 @@ function resize() {
   SCALE = Math.max(1, Math.min(Math.floor(dh / VIEW_H), Math.floor(dw / 484)));
   // where whole steps would leave a quarter of the screen empty (720-line phones), allow a half step
   if (SCALE * VIEW_H < dh * 0.8 && (SCALE + 0.5) * VIEW_H <= dh && (SCALE + 0.5) * 484 <= dw) SCALE += 0.5;
-  W = clamp(Math.floor(dw / SCALE), 484, 600);
+  // a camera hole sits on one side only: leave the same gap on the other, unless the game would no longer fit
+  const even = Math.floor((vw - 2 * Math.max(L, Rr)) * DPR);
+  W = clamp(Math.floor(Math.min(dw, Math.max(even, 484 * SCALE)) / SCALE), 484, 600);
   PW = W - GRID_W;
   cv.width = W * RES; cv.height = VIEW_H * RES;
   const cw = W * SCALE / DPR, ch = VIEW_H * SCALE / DPR;
-  const left = Math.round((L + (aw - cw) / 2) * DPR) / DPR, top = Math.round((T + (ah - ch) / 2) * DPR) / DPR;
+  const left = Math.round(Math.max(L, Math.min((vw - cw) / 2, vw - Rr - cw)) * DPR) / DPR, top = Math.round((T + (ah - ch) / 2) * DPR) / DPR;
   Object.assign(cv.style, { width: cw + 'px', height: ch + 'px', left: left + 'px', top: top + 'px' });
   cv.style.imageRendering = SCALE % RES ? 'auto' : 'pixelated';   // at odd scales two art pixels share three screen pixels, so blend evenly
   ctx.setTransform(RES, 0, 0, RES, 0, 0); ctx.imageSmoothingEnabled = false;
@@ -6381,6 +6499,7 @@ function drawPillars(terr, ch) {
   const T = SI.chapter[ch];
   for (let i = 0; i < GW * GH; i++) if (terr[i] === T_PILLAR) put(T.pillar, ix(i) * TS, HUD_H + iy(i) * TS);
 }
+function wallTop(n) { const k = 'walltop' + n + ANIM; if (FRAMES[k]) return FRAMES[k]; const c = mkCanvas(48, 48), W = board(c); TOPS.wall[n](W.q, W.x); W.done(); c.ox = c.oy = 0; return (FRAMES[k] = c); }
 function drawWall(c, i, ch, px, py, it) {
   const T = SI.chapter[ch], x = ix(i), y = iy(i);
   const up = y > 0 && isWallAt(c, i - GW), dn = y < GH - 1 && isWallAt(c, i + GW), lf = x > 0 && isWallAt(c, i - 1), rt = x < GW - 1 && isWallAt(c, i + 1);
@@ -6394,7 +6513,7 @@ function drawWall(c, i, ch, px, py, it) {
     drawTorch(px + 12, py + 15.5, UI.t, x * 3 + y);
   }
   const v = it ? lookOf(it) : '';
-  if (topOf(v)) TOPS.wall[topOf(v)]((a, b, w, h, col) => rect(px + a / 2, py + b / 2, w / 2, h / 2, col), null, (UI.t * 5) | 0);
+  if (topOf(v)) put(wallTop(topOf(v)), px, py);
   else if (v) {
     const slit = (x0, col) => { rect(x0 - 1, py + 1, 5, 12, DUSK); rect(x0 - 1, py + 1, 5, 1, MIST); rect(x0, py + 2, 3, 10, INK); rect(x0 + 1, py + 3, 1, 8, col === MIST ? NIGHT : col); rect(x0, py + 11, 3, 1, col); };
     if (v === 'L1') slit(px + 10, MIST);
@@ -6405,19 +6524,21 @@ function drawWall(c, i, ch, px, py, it) {
 }
 function kegLook(v) {   // an unlit keg: the plain picture, dressed like the clip
   if (!v) return SI.keg;
-  const k = 'keg-' + v; if (FRAMES[k]) return FRAMES[k];
-  if (topOf(v)) { const b = kegLook(topBase('keg', v)), c = mkCanvas(48, 48), x = c.getContext('2d'); x.drawImage(b, 0, 0); c.ox = b.ox; c.oy = b.oy; TOPS.keg[topOf(v)](pen(x), x, 0); return (FRAMES[k] = c); }
+  const k = 'keg-' + v + 'a' + ANIM; if (FRAMES[k]) return FRAMES[k];
+  if (topOf(v)) { const b = kegLook(topBase('keg', v)), c = mkCanvas(48, 48), x = c.getContext('2d'); x.drawImage(b, 0, 0); c.ox = b.ox; c.oy = b.oy; const W = board(c); TOPS.keg[topOf(v)](W.q, W.x, ANIM & 1); W.done(true); return (FRAMES[k] = c); }
   const L = LOOK.keg[v], c = paint(ART.trap.keg, null, L.c && swap(L.c)); if (L.d) L.d(pen(c.getContext('2d')), c.getContext('2d'), 0, c, 0);
   return (FRAMES[k] = c);
 }
 const FLOATS = { bat: 6, ghost: 4 };   // how high they hang above their shadow
+const STAR = ['.....1.....', '....1B1....', '....1G1....', '.111BGG111.', '1BGGGGGGGO1', '.1BGGGGGO1.', '..1GGGGO1..', '..1GGOGO1..', '.1GGO1OGO1.', '.1GO1.1OO1.', '..11...11..'];
+function starImg() { if (FRAMES.star11) return FRAMES.star11; const c = mkCanvas(48, 48); spr(pen(c.getContext('2d')), STAR, 37, 37); c.ox = c.oy = 0; return (FRAMES.star11 = c); }
 function drawStar(px, py) {      // the mark of a last upgrade, the only one of its kind
-  rect(px + 17, py + 16, 7, 8, INK); rect(px + 16, py + 17, 9, 4, INK); rect(px + 20, py + 17, 1, 1, BONE); rect(px + 19, py + 18, 3, 1, GOLD); rect(px + 17, py + 19, 7, 1, GOLD); rect(px + 18, py + 20, 5, 1, GOLD); rect(px + 18, py + 21, 2, 1, ORANGE); rect(px + 21, py + 21, 2, 1, ORANGE);
+  put(starImg(), px, py);
 }
 function drawItem(it, i, ch, opt) {
   const px = ix(i) * TS, py = HUD_H + iy(i) * TS;
   opt = opt || {};
-  const c = opt.c || G, v = lookOf(it);
+  const c = opt.c || G, v = lookOf(it); ANIM = topOf(v) && !ITEMS[it.t].monster ? ((UI.t * 5 + i * 2.37) | 0) % 8 : 0;
   switch (it.t) {
     case 'wall': drawWall(c, i, ch, px, py, it); break;
     case 'water': {
