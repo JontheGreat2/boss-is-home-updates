@@ -18,7 +18,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
 <div id="inset"></div>
 <canvas id="game" width="484" height="264"></canvas>
 <script>
-const GAME_V = 4;
+const GAME_V = 5;
 'use strict';
 // ============================================================
 // THE BOSS IS HOME — data tables (balance lives here)
@@ -2652,7 +2652,7 @@ function bestDir(c, i, t) {
 function genName(rng) { return pick(rng, NAME_A) + pick(rng, NAME_B); }
 function newCampaign(seed) {
   const c = { v: SAVE_V, seed: (seed >>> 0) || 1, night: 0, gold: BAL.startGold, bossHp: BAL.bossHp,
-    items: {}, mem: { tiles: {}, counters: [] }, roster: [], book: {}, uid: 1, party: null,
+    items: {}, mem: { tiles: {}, counters: [] }, roster: [], book: {}, paid: {}, uid: 1, party: null,
     phase: 'scout', report: null, hintsSeen: {}, stats: { won: 0, lost: 0, retries: 0 },
     lvl: 1, xp: 0, perks: [], pending: 0, offer: null, endless: false };
   startMorning(c);
@@ -2660,11 +2660,11 @@ function newCampaign(seed) {
   return c;
 }
 function snapshot(c) {
-  const o = Object.assign({}, c); delete o.morning; delete o.chapterSnap; delete o.undo;
+  const o = Object.assign({}, c); delete o.morning; delete o.chapterSnap; delete o.undo; delete o.slot;
   return JSON.stringify(o);
 }
 function restore(c, snap) {
-  const keep = { morning: c.morning, chapterSnap: c.chapterSnap, hintsSeen: c.hintsSeen, book: c.book, stats: c.stats };
+  const keep = { morning: c.morning, chapterSnap: c.chapterSnap, hintsSeen: c.hintsSeen, book: c.book, stats: c.stats, slot: c.slot };   // an old morning may name another slot, or none
   const o = JSON.parse(snap);
   for (const k of Object.keys(c)) delete c[k];
   Object.assign(c, o, keep);
@@ -2674,6 +2674,7 @@ function restore(c, snap) {
 function fillDefaults(c) {
   const d = { lvl: 1, xp: 0, perks: [], pending: 0, offer: null, endless: false, book: {}, stats: { won: 0, lost: 0, retries: 0 }, hintsSeen: {}, roster: [], uid: 1, bossHp: BAL.bossHp };
   for (const k in d) if (c[k] == null) c[k] = d[k];
+  if (!c.paid) c.paid = Object.assign({}, c.book);   // combos that have already given XP
   c.mem = c.mem || { tiles: {}, counters: [] }; c.mem.tiles = c.mem.tiles || {};
   if (c.pending > 0 && !c.offer) ensureOffer(c);
   return c;
@@ -2812,7 +2813,7 @@ function heroStats(h) {
 }
 function createRaid(c) {
   const ch = chapterOf(c.night), terr = terrainFor(ch);
-  const R = { c, ch, terr, t: 0, rng: RNG(c.seed * 7 + c.night * 1013 + 17), units: [], queue: [], nextSpawn: 0.6,
+  const R = { c, ch, terr, t: 0, step: 0, hsT: -1, rng: RNG(c.seed * 7 + c.night * 1013 + 17), units: [], queue: [], nextSpawn: 0.6,
     rt: [], plates: {}, devs: [], rubble: new Set(), known: new Set(), spotted: new Set(), igniteQ: [], fx: [],
     combos: {}, comboCount: {}, newCombos: [], comboGold: 0, dmgCat: {}, pain: {}, kills: 0, fled: [], reached: 0,
     arrivals: [], bossHp: c.bossHp, over: false, result: null, uid: 1, log: [],
@@ -2876,7 +2877,7 @@ function logMsg(R, text, col) {
 
 function stepRaid(R, dt) {
   if (R.over) return;
-  R.t += dt; R.step = (R.step || 0) + 1;
+  R.t += dt; R.step++;
   R.dreadT += dt;
   if (R.dreadT >= dreadEvery(R)) { R.dreadT -= dreadEvery(R); if (R.dread < dreadMax(R)) R.dread++; }
   if (R.dark > 0) R.dark = Math.max(0, R.dark - dt);
@@ -2904,7 +2905,7 @@ function stepRaid(R, dt) {
     R.ambrose.t -= dt;
     if (R.ambrose.t <= 0) {
       const u = R.ambrose.u, cleric = R.units.find(v => v.champ === 'ambrose' && activeHero(v));
-      if (cleric && u.dead) { heroesDirty(R); u.dead = false; u.hp = Math.round(u.maxHp / 2); u.s = {}; R.kills--; cue(R, 'rise', u.x); floatText(R, u.x, u.y - 0.6, 'RISE', GREEN); logMsg(R, 'Brother Ambrose raised ' + u.name + '.', GREEN); }
+      if (cleric && u.dead) { heroesDirty(R); u.dead = false; u.hp = Math.round(u.maxHp / 2); u.s = {}; R.kills--; cue(R, 'rise', u.x); floatText(R, u.x, u.y - 0.6, 'RISE', GREEN); logMsg(R, 'Brother Ambrose raised ' + u.name + '.', GREEN); if (inArena(u)) openFight(R); }
     }
   }
   updFight(R, dt);
@@ -3792,7 +3793,7 @@ function fireTrap(R, i, quiet) {
     n = shootSlits(R, i, it, P);
     rt.cd = P.slitEvery || 2;
   }
-  else if (it.t === 'spikes' || it.t === 'pit') { for (const h of heroesOn(R, i)) { rt.cd = 0; enterTile(R, h, i, true); n++; } }
+  else if (it.t === 'spikes' || it.t === 'pit') { for (const h of heroesOn(R, i)) { if (it.t === 'pit' && (h.s.trap > 0 || rt.occ >= P.cap)) continue; rt.cd = 0; enterTile(R, h, i, true); n++; } }
   else if (it.t === 'chest') {
     for (const h of heroes(R)) {
       if (h.st === 'throne' || n) continue;
@@ -3842,6 +3843,9 @@ function enterArena(R, h) {
   h.ax = ARENA.door[0] + 0.2; h.ay = clamp(ARENA.door[1] + ((n % 3) - 1) * 0.9, ARENA.y0, ARENA.y1);
   h.wind = 0; h.cd = 0.6; h.flee = false; h.face = 1;
   if (perk(R.c, 'doorman')) { h.s.stun = 2; floatText(R, h.ax, h.ay - 1.2, 'DAZED', BONE, true); }
+  openFight(R);
+}
+function openFight(R) {
   if (!R.fightOn) {
     R.fightOn = true; R.fights++;
     const F = R.fight; F.bx = ARENA.chair[0]; F.by = ARENA.chair[1]; F.act = null; F.waves = []; F.after = null; F.mons = []; F.t = 0;
@@ -4132,7 +4136,8 @@ function finishNight(c, R) {
     if (!P.pair || R.units.filter(o => o.k === 'm' && o.home === m.home && !o.child).every(o => o.final)) delete c.items[m.home];
   }
   // experience: kills, new combos, surviving the night
-  rep.xp = R.kills * BAL.xpKill + R.newCombos.length * BAL.xpCombo + BAL.xpNight + (R.reached ? 0 : BAL.xpClean);
+  const unpaid = Object.keys(R.combos).filter(k => !c.paid[k]); for (const k of unpaid) c.paid[k] = 1;
+  rep.xp = R.kills * BAL.xpKill + unpaid.length * BAL.xpCombo + BAL.xpNight + (R.reached ? 0 : BAL.xpClean);
   rep.levels = gainXp(c, rep.xp);
   c.bossHp = perk(c, 'tea') ? BAL.bossHp : Math.round(R.bossHp + (BAL.bossHp - R.bossHp) / 2);
   c.night++;
@@ -4472,6 +4477,7 @@ function loadHints() {
 function advanceHint() { UI.hint = UI.hintList.shift() || null; UI.hintT = 0; }
 
 function setPhase(p) {
+  BTN.length = 0; PTR.btn = null;   // buttons of the old screen are gone
   G.phase = p; UI.menu = null; UI.overlay = null; UI.info = null; UI.drag = null; UI.stroke = null; UI.move = null; UI.mapPeek = false;
   if (p === 'build') { UI.sel = null; routesDirty(); }
   if (p === 'raid') { R = createRaid(G); UI.stains = []; R.manual = true; UI.view = 'dungeon'; UI.outro = null; UI.wipe = null; UI.iv = null; UI.joy = null; UI.paused = false; UI.raidEndT = 0; UI.logSeen = 0; G.undo = []; UI.banner = { t: 1.8, max: 1.8, big: 'NIGHT ' + (G.night + 1), small: G.party.length + ' heroes at the door. They look keen.', col: GOLD }; }
@@ -5977,6 +5983,7 @@ function slotInfo(k) {
 let lastSaveT = 0, lastSaved = '';
 function saveNow() {
   if (!G || G.slot == null) return;
+  if (G.phase === 'raid' && R && R.step) return;   // a raid resumes from its start, so keep the save made there (combo gold would pay twice)
   const s = serialize(G);
   storeSet(SAVE_KEY(G.slot), s); storeSet(META_KEY, JSON.stringify({ last: G.slot }));
   lastSaved = s.slice(s.indexOf('"game"')); lastSaveT = UI.t;
@@ -6049,15 +6056,16 @@ function textDialog(o) {
   if (o.readOnly) { ta.focus(); ta.select(); } else setTimeout(() => ta.focus(), 50);
 }
 function closeTextDialog() { const el = document.getElementById('textdlg'); if (el) el.remove(); UI.dialog = false; }
-function copyText(ta) {
+function copyText(ta, done) {   // done(true) only once the text really is on the clipboard
   ta.focus(); ta.select();
-  try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(ta.value); return true; } } catch (e) {}
-  try { return document.execCommand('copy'); } catch (e) { return false; }
+  const old = () => { let ok = false; try { ta.focus(); ta.select(); ok = document.execCommand('copy'); } catch (e) {} done(ok); };
+  try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(ta.value).then(() => done(true), old); return; } } catch (e) {}
+  old();
 }
 function showExport(k) {
   const txt = exportText(k); if (!txt) return;
   textDialog({ title: 'Export slot ' + (k + 1), note: 'Copy this text somewhere safe. Paste it into Import to restore.', text: txt, readOnly: true,
-    buttons: [...(window.BIHAndroid ? [{ label: 'Share', primary: true, fn: () => window.BIHAndroid.share(txt) }] : []), { label: 'Copy', primary: !window.BIHAndroid, fn: (v, err, ta) => err(copyText(ta) ? 'Copied.' : 'Select the text and copy it.') },
+    buttons: [...(window.BIHAndroid ? [{ label: 'Share', primary: true, fn: () => window.BIHAndroid.share(txt) }] : []), { label: 'Copy', primary: !window.BIHAndroid, fn: (v, err, ta) => copyText(ta, ok => err(ok ? 'Copied.' : 'Select the text and copy it.')) },
               { label: 'Close', fn: () => closeTextDialog() }] });
 }
 function showImport(k) {
