@@ -18,7 +18,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
 <div id="inset"></div>
 <canvas id="game" width="484" height="264"></canvas>
 <script>
-const GAME_V = 11;
+const GAME_V = 12;
 'use strict';
 // ============================================================
 // THE BOSS IS HOME — data tables (balance lives here)
@@ -39,6 +39,9 @@ const BAL = {
   bossHp: 100,
   // Dread and interventions
   dreadStart: 1, dreadMax: 3, dreadEvery: 20, lightsOut: 4, tauntTime: 5,
+  leverMult: 2, tauntHurt: 0.4, tauntHurtTime: 8, bumpDmg: 5, bumpStun: 0.7, bumpEvery: 1.2, bumpR: 1.7,
+  // now and then a hero tries something; any Dread power stops it (from this night on)
+  plotNight: 3, plotFirst: 6, plotEvery: 13, plotTime: 5, plotStun: 2, rallyHeal: 0.25, rallySpd: 1.25, rallyTime: 6,
   // Boss fight (arena units are tiles; times in seconds)
   bossSpd: 3.0, bossR: 0.55,
   cleaveDmg: 8, cleaveCd: 3, cleaveWind: 0.22, cleaveRange: 1.9, cleaveArc: 1.35,
@@ -50,7 +53,7 @@ const BAL = {
   roarCd: 10, roarWind: 0.35, roarR: 3.6, roarPush: 2.4, roarWeak: 6, roarDmg: 7,
   wakeHp: 0.5, stompStun: 1, wakeNight: 6, stompNight: 12,
   heroWind: 0.7, arenaDmg: 1.5, mageWind: 0.95, arenaCdMult: 1.1, mageBlast: 1.1,
-  heroSpawnGap: 1.1, heroHpPerLvl: 0.07, heroAtkPerLvl: 0.05, champHp: 1.6,
+  heroSpawnGap: 1.1, heroHp: 1.4, heroHpPerLvl: 0.07, heroAtkPerLvl: 0.05, champHp: 1.6,
   wary: [1, 1, 0.75, 0.55, 0.4],   // damage a trap still does on a tile that has hurt them this many nights running (combos ignore it)
   memTtl: 2, memBase: 3, memPerPain: 0.2, memMax: 8,
   knownCost: 0, fireCost: 8, carefulMult: 0.5, carefulDodge: 0.5, memCareful: 0.7,
@@ -306,7 +309,7 @@ const ITEMS = {
                  {id:'quick', name:'Quick weave', desc:'Catches the next hero at once, and holds for 4s.', p:{rearm:0.5, hold:4},
                   top:{name:'Dust sheet', desc:'Holds everybody for 7s. It is dusty: 9 damage a second.', p:{rearm:0, hold:7, webDps:9, wrap:0.25}}},
                  {id:'spider', name:'Spider', desc:'A spider bites whoever is stuck: 5 damage a second.', p:{webDps:5},
-                  top:{name:'Broodmother', desc:'Her children bite whoever is stuck: 28 damage a second.', p:{webDps:28, hold:4.5}}}] },
+                  top:{name:'Broodmother', desc:'Her children bite whoever is stuck: 40 damage a second.', p:{webDps:40, hold:5}}}] },
   keg:     { name:'Powder keg', cost:18, block:true, cat:'blast', unlock:10,
              desc:'Fire or a burning hero sets it off: 36 dmg.', joke:'Labelled flour. It is not flour.',
              lv:[{dmg:36, r:1, fuse:0.3, push:1}, {dmg:50, push:2}], up:[10, 15, 95], upName:'Fuller keg', upDesc:'A bigger bang that throws heroes further.',
@@ -4057,7 +4060,7 @@ function rotateItem(c, i) {
 // ---------- raid ----------
 function heroStats(h) {
   const B = HEROES[h.cls], l = h.lvl - 1;
-  let hp = Math.round(B.hp * (1 + BAL.heroHpPerLvl * l) * (h.champ ? BAL.champHp : 1) * (h.trait === 'hardy' ? BAL.hardyHp : 1));
+  let hp = Math.round(B.hp * BAL.heroHp * (1 + BAL.heroHpPerLvl * l) * (h.champ ? BAL.champHp : 1) * (h.trait === 'hardy' ? BAL.hardyHp : 1));
   let atk = B.atk * (1 + BAL.heroAtkPerLvl * l);
   return { hp, atk };
 }
@@ -4069,7 +4072,7 @@ function createRaid(c) {
     arrivals: [], bossHp: c.bossHp, over: false, result: null, uid: 1, log: [],
     stats: { prevented: 0, careful: 0, healed: 0, detected: 0, trapDmg: 0, monDmg: 0, bossDmg: 0, shielded: 0, dodged: 0 },
     garrow: 3, ambrose: null, mons: [], lastMsgT: -9,
-    dread: perk(c, 'reign') ? BAL.dreadMax + (perk(c, 'hoard') ? 1 : 0) : BAL.dreadStart + (perk(c, 'terror') ? 1 : 0), dreadT: 0, dark: 0, manual: false, fight: null, moves: movesOf(c), fightOn: false, fights: 0 };
+    dread: perk(c, 'reign') ? BAL.dreadMax + (perk(c, 'hoard') ? 1 : 0) : BAL.dreadStart + (perk(c, 'terror') ? 1 : 0), dreadT: 0, dark: 0, plotT: BAL.plotFirst, plots: 0, manual: false, fight: null, moves: movesOf(c), fightOn: false, fights: 0 };
   R.tape = { v: 1, ch, items: planItems(c.items), h: [], ev: [], n: 0 };
   for (let i = 0; i < GW * GH; i++) R.rt.push({ cd: 0, fire: 0, fireTick: 0, burnt: false, occ: 0, disarmed: false, open: 0 });
   // devices, plates, rubble, monsters
@@ -4132,7 +4135,8 @@ function stepRaid(R, dt) {
   R.t += dt; R.step++;
   R.dreadT += dt;
   if (R.dreadT >= dreadEvery(R)) { R.dreadT -= dreadEvery(R); if (R.dread < dreadMax(R)) R.dread++; }
-  if (R.dark > 0) R.dark = Math.max(0, R.dark - dt);
+  if (R.dark > 0) { R.dark = Math.max(0, R.dark - dt); bumps(R); }
+  startPlot(R, dt);
   // spawn
   if (R.queue.length) {
     R.nextSpawn -= dt;
@@ -4195,6 +4199,8 @@ function hurt(R, u, amt, cat, o) {
   if (u.s.shove > 0 && hazard) amt *= BAL.shovedMult;
   if (u.s.sour > 0) amt *= 1 + (u.s.sourAmt || 0);
   if (hazard && perk(R.c, 'jumpy')) amt *= 1.1;
+  if (hazard && R.lever) amt *= BAL.leverMult;
+  if (u.s.cross > 0) amt *= 1 + BAL.tauntHurt;
   const red = counterRed(R.c, cat);
   if (red) { const b = amt; amt *= 1 - (combo ? (perk(R.c, 'theory') ? 0 : red * BAL.comboBypass) : red); R.stats.prevented += b - amt; }
   if (o.careful && !combo && !(u.s.distract > 0)) { const b = amt; amt *= (typeof o.careful === 'number' ? o.careful : BAL.carefulMult); R.stats.careful += b - amt; }
@@ -4316,7 +4322,7 @@ function heroSpeed(R, h) {
   if (it && it.t === 'water') slow = Math.max(slow, params(it).wetSlow || 0);
   if (h.s.slow > 0) slow = Math.max(slow, h.s.slowAmt || 0.4);
   if (R.rubble.has(i)) slow = Math.max(slow, R.rubble.get(i));
-  return h.spd * (1 - slow);
+  return h.spd * (1 - slow) * (h.s.brave > 0 ? BAL.rallySpd : 1);
 }
 function atkRate(R, h) {
   let r = 1;
@@ -4352,7 +4358,7 @@ function heroPath(R, h) {
 function updHero(R, h, dt) {
   const s = h.s;
   // statuses
-  for (const k of ['sour', 'shove', 'distract', 'weak', 'slow', 'numb', 'stun', 'wet', 'frozen', 'thaw']) if (s[k] > 0) s[k] -= dt;
+  for (const k of ['sour', 'shove', 'distract', 'weak', 'slow', 'numb', 'stun', 'wet', 'frozen', 'thaw', 'cross', 'brave']) if (s[k] > 0) s[k] -= dt;
   if (s.wet <= 0) s.chill = 0;
   if (s.burn > 0 && perk(R.c, 'contagion')) {
     const [hx, hy, har] = upos(h);
@@ -4362,6 +4368,7 @@ function updHero(R, h, dt) {
   if (s.bleed > 0) { s.bleed -= dt; s.bleedTick = (s.bleedTick || 0) - dt; if (s.bleedTick <= 0) { s.bleedTick = 0.5; hurt(R, h, s.bleedDps * 0.5, 'spikes', { hazard: true, quiet: true }); if (h.dead) return; } }
   if (s.poison > 0) { s.poison -= dt; s.poisonTick = (s.poisonTick || 0) - dt; if (s.poisonTick <= 0) { s.poisonTick = 0.5; hurt(R, h, s.poisonDps * 0.5, s.poisonCat || 'poison', { hazard: s.poisonCat !== 'spider', quiet: true }); if (h.dead) return; } }
   if (h.fixT > 0) h.fixT -= dt;
+  if (h.plot && (s.trap > 0 || s.stun > 0 || s.frozen > 0 || s.shove > 0 || h.flee || h.st === 'throne')) h.plot = null;
   if (s.trap > 0) {
     s.trap -= dt;
     if (s.pitDps) { s.pitTick = (s.pitTick || 0) - dt; if (s.pitTick <= 0) { s.pitTick = 0.5; hurt(R, h, s.pitDps * 0.5, s.web != null ? 'web' : s.hurtCat || 'pit', { hazard: true, quiet: true }); if (h.dead) return; } }
@@ -4413,8 +4420,51 @@ function updHero(R, h, dt) {
     return;
   }
   h.st = 'walk';
+  if (h.plot) { h.st = 'plot'; h.plot.t -= dt; if (h.plot.t <= 0) finishPlot(R, h); return; }
   if (h.taunt) { h.taunt.t -= dt; if (h.taunt.t <= 0 || idx(h.tx, h.ty) === h.taunt.i) { h.taunt = null; h.repath = true; } }
   moveHero(R, h, dt);
+}
+// ---------- a hero gets an idea ----------
+// One hero at a time stops and works on something for a few seconds. Any Dread power puts a stop to it,
+// and so does anything that knocks or holds them. It only begins while there is a charge to answer with.
+function plotting(R) { return R.fightOn ? null : R.units.find(u => u.plot && activeHero(u)) || null; }
+function startPlot(R, dt) {
+  if (R.c.night < BAL.plotNight || R.fightOn) return;
+  R.plotT -= dt; if (R.plotT > 0) return;
+  R.plotT = 1;
+  if (R.dread < 1 || plotting(R)) return;
+  const free = heroes(R).filter(h => h.st === 'walk' && !h.flee && !h.taunt && !(h.s.trap > 0 || h.s.stun > 0 || h.s.frozen > 0 || h.s.burn > 0) && h.tx > 0);
+  const snip = () => { for (const h of free) for (const i of h.path ? h.path.slice(0, 2) : []) { const it = R.c.items[i], rt = R.rt[i]; if (it && FIXABLE[it.t] && !params(it).mat && !rt.disarmed && !rt.burnt && !rt.fell) return { h, kind: 'snip', i }; } return null; };
+  const rally = () => { const hurtOnes = heroes(R).filter(h => h.hp < h.maxHp * 0.8).length; return heroes(R).length > 1 && hurtOnes && free.length ? { h: free[0], kind: 'rally', i: -1 } : null; };
+  const p = R.plots % 2 ? rally() || snip() : snip() || rally(); if (!p) return;
+  R.plots++; R.plotT = BAL.plotEvery; p.h.plot = { kind: p.kind, i: p.i, t: BAL.plotTime, max: BAL.plotTime };
+  cue(R, 'warn', p.h.x);
+  logMsg(R, p.h.name + (p.kind === 'snip' ? ' is taking your ' + ITEMS[R.c.items[p.i].t].name.toLowerCase() + ' apart!' : ' is giving a speech!') + ' Use any Dread power.', RED);
+}
+function finishPlot(R, h) {
+  const p = h.plot; h.plot = null; h.repath = true;
+  if (p.kind === 'snip') {
+    const it = R.c.items[p.i], rt = R.rt[p.i]; if (!it || rt.burnt || rt.fell) return;
+    rt.disarmed = true; cue(R, 'snip', h.x); floatText(R, h.x, h.y - 1, 'FIXED', BONE); logMsg(R, h.name + ' took the ' + ITEMS[it.t].name.toLowerCase() + ' apart.', BONE);
+  } else {
+    cue(R, 'heal', h.x); logMsg(R, 'It was a good speech. Everyone feels better.', GREEN);
+    for (const o of heroes(R)) { if (o.st === 'throne') continue; const n = Math.min(o.maxHp - o.hp, Math.round(o.maxHp * BAL.rallyHeal)); o.hp += n; R.stats.healed += n; o.s.brave = BAL.rallyTime; if (n > 0) floatText(R, o.x, o.y - 0.7, '+' + n, GREEN); }
+  }
+}
+function breakPlot(R) {
+  const h = plotting(R); if (!h) return;
+  const p = h.plot; h.plot = null; h.repath = true; R.stats.busted = (R.stats.busted || 0) + 1;
+  h.s.stun = Math.max(h.s.stun || 0, BAL.plotStun); floatText(R, h.x, h.y - 1.6, 'CAUGHT', GOLD);
+  logMsg(R, h.name + (p.kind === 'snip' ? ' drops the screwdriver.' : ' forgets the rest of the speech.'), GOLD);
+}
+// Lights out: anyone walking close to somebody else walks into them.
+function bumps(R) {
+  const hs = heroes(R).filter(h => h.st !== 'throne' && !(h.s.trap > 0) && !(h.bumpT > R.t));
+  for (let a = 0; a < hs.length; a++) for (let b = a + 1; b < hs.length; b++) {
+    const g = hs[a], h = hs[b]; if (g.dead || h.dead || g.bumpT > R.t || h.bumpT > R.t || Math.hypot(g.x - h.x, g.y - h.y) > BAL.bumpR) continue;
+    cue(R, 'whack', g.x); floatText(R, (g.x + h.x) / 2, Math.min(g.y, h.y) - 1.5, 'BUMP', BONE);
+    for (const u of [g, h]) { u.bumpT = R.t + BAL.bumpEvery; hurt(R, u, BAL.bumpDmg, 'boss', {}); if (!u.dead) u.s.stun = Math.max(u.s.stun || 0, BAL.bumpStun); }
+  }
 }
 function nearestMon(R, h, range) {
   let best = null, bd = range;
@@ -4527,7 +4577,7 @@ function enterTile(R, h, i, viaShove) {
             if (careful === BAL.carefulMult && !viaShove && R.rng() < BAL.carefulDodge) { floatText(R, h.x, h.y - 0.8, 'DUCK', BONE); R.stats.dodged++; break; }
             rt.cd = P.rearm; rt.held = h.id;
             let hold = P.hold; if (careful && !(h.s.shove > 0)) hold *= careful;
-            h.s.trap = hold; h.s.web = i; h.s.pitDps = P.webDps || 0; if (P.wrap) { h.s.sour = hold; h.s.sourAmt = P.wrap; } h.path = null; h.repath = true;
+            if (R.lever) hold *= BAL.leverMult; h.s.trap = hold; h.s.web = i; h.s.pitDps = P.webDps || 0; if (P.wrap) { h.s.sour = hold; h.s.sourAmt = P.wrap; } h.path = null; h.repath = true;
             R.pain[i] = (R.pain[i] || 0) + hold * 2; R.known.add(i);
             cue(R, 'web', h.x); floatText(R, h.x, h.y - 1, 'STUCK', MIST);
             if (P.strike) R.igniteQ.push({ i, t: P.strike });
@@ -4574,7 +4624,7 @@ function enterTile(R, h, i, viaShove) {
             let hold = P.hold;
             if (careful && !(h.s.shove > 0)) hold *= careful;
             if (hasCounter(R.c, 'pit')) hold = h.s.shove > 0 ? 2 : 1;   // combos partly bypass ropes
-            h.s.trap = hold; h.s.pitDps = P.pitDps || 0; h.s.hurtCat = 'pit';
+            if (R.lever) hold *= BAL.leverMult; h.s.trap = hold; h.s.pitDps = P.pitDps || 0; h.s.hurtCat = 'pit';
             R.pain[i] = (R.pain[i] || 0) + hold * 2;
             hurt(R, h, P.fall, 'pit', { trap: true, tile: i });
           }
@@ -4849,7 +4899,7 @@ function ignite(R, i, from) {
   if (!it || !FLAMMABLE[it.t] || rt.burnt || rt.fire > 0) return;
   const P = params(it);
   rt.burnt = true; rt.fireTick = 0;
-  if (it.t === 'keg') { rt.fuse = P.fuse; rt.chain = from === 'blast'; addFx(R, { type: 'fuse', i, life: P.fuse, max: P.fuse }); return; }
+  if (it.t === 'keg') { rt.lever = !!R.lever; rt.fuse = P.fuse; rt.chain = from === 'blast'; addFx(R, { type: 'fuse', i, life: P.fuse, max: P.fuse }); return; }
   if (it.t === 'spores') {   // the whole cloud goes up at once
     const T = cloudTiles(R, i, P.puff), hs = [].concat(...T.map(j => heroesOn(R, j)));
     rt.haze = 0; cue(R, 'blast', ix(i)); addFx(R, { type: 'shake', life: 0.15, max: 0.15 });
@@ -4861,7 +4911,7 @@ function ignite(R, i, from) {
   cue(R, 'ignite', ix(i));
   const spread = it.t === 'web' ? 0.12 : 0.3;
   if (it.t === 'oil') {
-    rt.fire = P.burn; rt.fkey = 'grease';
+    rt.fire = P.burn * (R.lever ? BAL.leverMult : 1); rt.fkey = 'grease';
     const hs = heroesOn(R, i);
     fireCombo(R, 'grease', hs[0] || { x: ix(i) + 0.5, y: iy(i) + 0.5 });
   } else { // web: flares and is gone
@@ -4892,7 +4942,7 @@ function explode(R, i) {
   const hit = heroes(R).filter(h => h.st !== 'throne' && Math.max(Math.abs(h.tx - x), Math.abs(h.ty - y)) <= P.r);
   fireCombo(R, rt.chain ? 'chain' : 'kaboom', hit[0] || { x: x + 0.5, y: y + 0.5 });
   for (const h of hit) {
-    hurt(R, h, P.dmg, 'blast', { hazard: true, tile: tileOf(h), combo: rt.chain ? 'chain' : 'kaboom', quiet: true });
+    hurt(R, h, P.dmg * (rt.lever ? BAL.leverMult : 1), 'blast', { hazard: true, tile: tileOf(h), combo: rt.chain ? 'chain' : 'kaboom', quiet: true });
     if (h.dead || h.gone) continue;
     if (P.bleed) { h.s.bleed = 4; h.s.bleedDps = P.bleed; }
     const ddx = h.tx - x, ddy = h.ty - y;
@@ -5036,15 +5086,17 @@ function intervene(R, type, i) {
   if (R.over) return { ok: false, why: 'The night is over.' };
   if (R.fightOn) return { ok: false, why: 'Busy. Someone is in the armchair room.' };
   if (R.dread < 1 && !(perk(R.c, 'freelever') && !R.freeUsed)) return { ok: false, why: 'No Dread left. It comes back.' };
-  let r;
+  let r; const hadPlot = plotting(R);
   if (type === 'dark') r = lightsOut(R);
   else if (type === 'trigger') r = triggerTrap(R, i);
   else if (type === 'taunt') r = taunt(R, i);
   else if (type === 'wake') r = wakeAll(R);
   else if (type === 'stomp') r = stomp(R);
   else r = { ok: false, why: '?' };
+  if (!r.ok && hadPlot && (type === 'wake' || type === 'stomp' || (type === 'trigger' && R.c.items[i])) && powerOpen(R.c, type)) r = { ok: true };      // even an empty lever makes a noise
   if (r.ok && perk(R.c, 'freelever') && !R.freeUsed) { R.freeUsed = true; logMsg(R, 'That one was free.', MIST); }
   else if (r.ok) { R.dread--; R.stats.dreadUsed = (R.stats.dreadUsed || 0) + 1; }
+  if (r.ok && hadPlot) breakPlot(R);
   return r;
 }
 const powerOpen = (c, type) => c.night >= (type === 'wake' ? BAL.wakeNight : type === 'stomp' ? BAL.stompNight : 0);
@@ -5078,14 +5130,25 @@ function lightsOut(R) {
   for (const h of heroes(R)) if (HEROES[h.cls].detect) { const [px, py, ar] = upos(h); floatText(R, px, py - 1, '?', BONE, ar); }
   return { ok: true };
 }
+// Would a pull on this one catch somebody right now? The interface lights these up.
+function leverReady(R, i) {
+  const it = R.c.items[i], rt = R.rt[i]; if (!it || ITEMS[it.t].monster || it.t === 'water' || (it.t === 'wall' && !it.lvl) || rt.disarmed || rt.burnt || rt.fell) return false;
+  const P = params(it), on = j => heroesOn(R, j).some(h => h.st !== 'throne');
+  if (it.t === 'pit') return heroesOn(R, i).some(h => !(h.s.trap > 0)) && rt.occ < P.cap;
+  if (it.t === 'chest') return heroes(R).some(h => h.st !== 'throne' && Math.abs(h.tx - ix(i)) + Math.abs(h.ty - iy(i)) <= 1);
+  if (it.t === 'spores') return cloudTiles(R, i, P.puff).some(on);
+  if (it.t === 'lamp') return lampHeroes(R, i).length > 0;
+  if (it.t === 'keg') return heroes(R).some(h => h.st !== 'throne' && Math.max(Math.abs(h.tx - ix(i)), Math.abs(h.ty - iy(i))) <= P.r);
+  const T = effectTiles(R.c, i, it, R.terr); return T.length ? T.some(on) : on(i);
+}
 function triggerTrap(R, i) {
-  const r = fireTrap(R, i);
-  if (!r.ok) return r;
+  R.lever = true; const r = fireTrap(R, i);
+  if (!r.ok) { R.lever = false; return r; }
   if (perk(R.c, 'master')) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
     const x = ix(i) + dx, y = iy(i) + dy; if ((!dx && !dy) || !inb(x, y) || !R.c.items[idx(x, y)]) continue;
     fireTrap(R, idx(x, y), true);
   }
-  return r;
+  R.lever = false; return r;
 }
 function fireTrap(R, i, quiet) {
   const it = R.c.items[i];
@@ -5129,7 +5192,7 @@ function taunt(R, i) {
     if (got.length >= want) break;
     const p = findPath(idx(h.tx, h.ty), j => j === i, j => walkableBasic(R.terr, R.c.items, j) ? 1 : Infinity);
     if (!p && idx(h.tx, h.ty) !== i) continue;
-    h.taunt = { i, t: BAL.tauntTime }; h.lure = null; h.path = null; h.repath = true;
+    h.s.cross = BAL.tauntHurtTime; h.taunt = { i, t: BAL.tauntTime }; h.lure = null; h.path = null; h.repath = true;
     floatText(R, h.x, h.y - 1.1, '!?', BONE); got.push(h);
   }
   if (!got.length) return { ok: false, why: 'They cannot get there.' };
@@ -6197,7 +6260,7 @@ function resize() {
   if (SCALE * VIEW_H < dh * 0.8 && (SCALE + 0.5) * VIEW_H <= dh && (SCALE + 0.5) * 484 <= dw) SCALE += 0.5;
   // a camera hole sits on one side only: leave the same gap on the other, unless the game would no longer fit
   const even = Math.floor((vw - 2 * Math.max(L, Rr)) * DPR);
-  W = clamp(Math.floor(Math.min(dw, Math.max(even, 484 * SCALE)) / SCALE), 484, 600);
+  W = clamp(Math.floor(Math.min(dw, Math.max(even, (GRID_W + 104) * SCALE)) / SCALE), 484, 600);      // (and the panel keeps room for three columns)
   PW = W - GRID_W;
   cv.width = W * RES; cv.height = VIEW_H * RES;
   const cw = W * SCALE / DPR, ch = VIEW_H * SCALE / DPR;
@@ -6709,6 +6772,8 @@ function drawUnit(u, t) {
     }
     if (s.poison > 0) for (let k = 0; k < 3; k++) { const q = (t * 0.9 + k / 3 + u.id * 0.21) % 1, bx = px + 5 + k * 6 + Math.round(Math.sin(q * 6 + k) * 1.5), by = py - 2 - Math.round(q * 12), z = q < 0.6 ? 3 : 2; rect(bx - 0.5, by - 0.5, z + 1, z + 1, INK); rect(bx, by, z, z, GREEN); rect(bx, by, 1, 1, BONE); }
     if (s.distract > 0) text('?', px + 12, py - 28, BONE, 'center', INK);
+    if (s.cross > 0) { rect(px + 9, py - 21, 7, 7, INK); rect(px + 10, py - 20, 5, 5, RED); rect(px + 12, py - 20, 1, 3, BONE); rect(px + 12, py - 16, 1, 1, BONE); }
+    if (s.brave > 0 && ((t * 6) | 0) % 2) { rect(px + 4, py + 23, 3, 1, GOLD); rect(px + 17, py + 23, 3, 1, GOLD); }
     if (s.stun > 0) text('*', px + 12, py - 28, GOLD, 'center', INK);
     if (s.wet > 0) { rect(px + 19, py - 1, 1, 3, BLUE); rect(px + 3, py + 2, 1, 3, BLUE); rect(px + 11, py + 4, 1, 2, BLUE); }
     if (u.champ) { const cx = px + 12, cy = py - 22; rect(cx - 6, cy, 13, 5, INK); rect(cx - 5, cy + 3, 11, 1, GOLD); rect(cx - 5, cy + 1, 1, 2, GOLD); rect(cx, cy + 1, 1, 2, GOLD); rect(cx + 5, cy + 1, 1, 2, GOLD); rect(cx, cy + 1, 1, 1, RED); }
@@ -6842,14 +6907,23 @@ function drawWorld(showRoute) {
       const blink = ((t * 4) | 0) % 2;
       for (let i = 0; i < GW * GH; i++) {
         const it = c.items[i], px = ix(i) * TS, py = HUD_H + iy(i) * TS;
-        if (UI.iv === 'trigger' && it && !ITEMS[it.t].monster && it.t !== 'water' && !(it.t === 'wall' && !it.lvl)) { frame(px, py, TS, TS, blink ? PLUM : MIST); frame(px + 1, py + 1, TS - 2, TS - 2, INK); }
+        if (UI.iv === 'trigger' && it && !ITEMS[it.t].monster && it.t !== 'water' && !(it.t === 'wall' && !it.lvl)) { const go = leverReady(R, i); if (go) { frame(px - 1, py - 1, TS + 2, TS + 2, blink ? BONE : GOLD); frame(px, py, TS, TS, GOLD); frame(px + 1, py + 1, TS - 2, TS - 2, INK); } else frame(px, py, TS, TS, SLATE); }
       }
       if (UI.iv === 'taunt') for (const h of R.units) if (h.k === 'h' && h.spawned && !h.dead && !h.gone && h.st !== 'throne') { const x = Math.round((h.x + h.ox) * TS), y = Math.round(HUD_H + (h.y + h.oy) * TS); frame(x - 12, y - 24, 24, 30, blink ? PLUM : MIST); }
     }
+    { const h = plotting(R); if (h) drawPlot(h, t); }
+    if (UI.iv && !UI.paused && !R.fightOn) text(UI.iv === 'trigger' ? 'Pick a trap. Gold ones will hit.' : 'Pick a tile.', GRID_W / 2, HUD_H + 4, GOLD, 'center', INK);
     drawFx(R, false);
     if (R.dark > 0) text('Lights out ' + Math.ceil(R.dark) + 's', 6, HUD_H + 4, BONE, null, INK);
   }
   ctx.restore();
+}
+// A hero with an idea: a bar that fills over their head, and a line to whatever they are taking apart.
+function drawPlot(h, t) {
+  const p = h.plot, x = Math.round((h.x + h.ox) * TS), y = Math.round(HUD_H + (h.y + h.oy) * TS), on = ((t * 5) | 0) % 2, w = 34, bx = clamp(x - w / 2, 2, GRID_W - w - 2), by = y - 40 < HUD_H + 14 ? y + 24 : y - 40;
+  if (p.kind === 'snip') { const ax = ix(p.i) * TS, ay = HUD_H + iy(p.i) * TS; frame(ax, ay, TS, TS, on ? RED : ORANGE); frame(ax + 1, ay + 1, TS - 2, TS - 2, INK); }
+  text(p.kind === 'snip' ? 'FIXING' : 'SPEECH', bx + w / 2, by - 11, on ? RED : BONE, 'center', INK);
+  rect(bx, by, w, 7, INK); rect(bx + 1, by + 1, w - 2, 5, WINE); rect(bx + 1, by + 1, Math.round((w - 2) * (1 - p.t / p.max)), 5, on ? RED : ORANGE); rect(bx + 1, by + 1, Math.round((w - 2) * (1 - p.t / p.max)), 1, GOLD);
 }
 // Lights out: every palette colour steps down to a darker palette colour; fire stays lit, and so do the heroes' eyes.
 const DARK_MAP = [INK, INK, NIGHT, SLATE, DUSK, MIST, INK, WINE, ORANGE, GOLD, NIGHT, MOSS, NIGHT, NAVY, NIGHT, WINE];
@@ -6945,7 +7019,6 @@ function itemIcon(t, dim) {
   return D.monster ? SI.shop[t] : SI[t];
 }
 function buildPanel() {
-  const S = BH, cols = Math.floor((PW - 2) / S), x0 = GRID_W + 2 + Math.floor((PW - 2 - cols * S) / 2), y0 = HUD_H;
   if (UI.menu != null && G.items[UI.menu]) return itemMenu(UI.menu);
   if (UI.move != null && G.items[UI.move]) {
     const mc = moveCost(G.items[UI.move], G); let ty = HUD_H + 8;
@@ -6955,37 +7028,41 @@ function buildPanel() {
     return;
   }
   const avail = unlockedItems(G.night);
-  const book = G.night > 0, per = cols * 4 - (book ? 1 : 0), pages = Math.ceil(avail.length / per);
+  // everything on one page: roomy buttons while they fit, then five rows of slightly smaller ones
+  const book = G.night > 0, need = avail.length + (book ? 1 : 0), big = Math.floor((PW - 2) / BH), tight = big * 4 < need;
+  const cols = tight ? Math.floor((PW - 2) / 30) : big, S = tight ? Math.min(40, Math.floor((PW - 2) / cols)) : BH, SH = tight ? 30 : BH, rowsN = tight ? 5 : 4, NH = tight ? 33 : BH;
+  const x0 = GRID_W + 2 + Math.floor((PW - 2 - cols * S) / 2), y0 = HUD_H, ox = Math.floor((S - 24) / 2), oy = tight ? 1 : 2, py = tight ? 19 : 26;
+  const per = cols * rowsN - (book ? 1 : 0), pages = Math.ceil(avail.length / per);
   if (UI.page >= pages) UI.page = 0;
   const list = avail.slice(UI.page * per, UI.page * per + per);
   list.forEach((t, k) => {
-    const bx = x0 + (k % cols) * S, by = y0 + Math.floor(k / cols) * S;
+    const bx = x0 + (k % cols) * S, by = y0 + Math.floor(k / cols) * SH;
     const D = ITEMS[t], cost = itemCost(G, t), afford = cost <= G.gold;
-    button(bx, by, S, S, null, { sel: UI.sel === t, drag: t,
+    button(bx, by, S, SH, null, { sel: UI.sel === t, drag: t,
       tap: () => { UI.sel = UI.sel === t ? null : t; UI.menu = null; if (UI.sel) showItemInfo(t); },
       long: () => showItemInfo(t) });
     const ic = itemIcon(t, !afford);
-    if (t === 'wall') { put(ic, 0, 0, 24, 14, bx + 6, by + 2, 24, 14); put(SI.chapter[chapterOf(G.night)].face, 0, 0, 24, 9, bx + 6, by + 16, 24, 9); frame(bx + 6, by + 2, 24, 23, INK); }
-    else put(ic, bx + 6, by + 2);
-    text(cost, bx + S / 2, by + 26, afford ? GOLD : DUSK, 'center', INK);
-    if (hasCounter(G, D.cat)) { rect(bx + 27, by + 3, 6, 6, INK); rect(bx + 28, by + 4, 4, 4, RED); }
-    if (newItemTonight(G.night) === t && ((UI.t * 3 | 0) % 2)) { frame(bx + 1, by + 1, S - 2, S - 2, GOLD); frame(bx + 2, by + 2, S - 4, S - 4, GOLD); }
+    if (t === 'wall') { put(ic, 0, 0, 24, 14, bx + ox, by + oy, 24, 14); put(SI.chapter[chapterOf(G.night)].face, 0, 0, 24, 9, bx + ox, by + oy + 14, 24, 9); frame(bx + ox, by + oy, 24, 23, INK); }
+    else put(ic, bx + ox, by + oy);
+    text(cost, bx + S / 2, by + py, afford ? GOLD : DUSK, 'center', INK);
+    if (hasCounter(G, D.cat)) { rect(bx + S - 9, by + 3, 6, 6, INK); rect(bx + S - 8, by + 4, 4, 4, RED); }
+    if (newItemTonight(G.night) === t && ((UI.t * 3 | 0) % 2)) { frame(bx + 1, by + 1, S - 2, SH - 2, GOLD); frame(bx + 2, by + 2, S - 4, SH - 4, GOLD); }
   });
   if (book) {
-    const bx = x0 + (cols - 1) * S, by = y0 + 3 * S;
-    button(bx, by, S, S, null, { tap: openPlans, long: () => { UI.info = { l1: 'Plans: save this dungeon, or build a saved one.', l2: 'Last night\'s dungeon is kept for you.', t: 5 }; } }); BTN[BTN.length - 1].label = 'Plans';
-    icon('plan', bx + 13, by + 7, GOLD); text('Plans', bx + S / 2, by + 23, BONE, 'center');
+    const bx = x0 + (cols - 1) * S, by = y0 + (rowsN - 1) * SH;
+    button(bx, by, S, SH, null, { tap: openPlans, long: () => { UI.info = { l1: 'Plans: save this dungeon, or build a saved one.', l2: 'Last night\'s dungeon is kept for you.', t: 5 }; } }); BTN[BTN.length - 1].label = 'Plans';
+    icon('plan', bx + (S >> 1) - 5, by + (tight ? 4 : 7), GOLD); text('Plans', bx + S / 2, by + (tight ? 18 : 23), BONE, 'center');
   }
-  const cy2 = VIEW_H - STRIP_H - BH, cy1 = cy2 - BH, bw = Math.floor((PW - 2) / 2), bx0 = GRID_W + 2;
+  const cy2 = VIEW_H - STRIP_H - NH, cy1 = cy2 - NH, bw = Math.floor((PW - 2) / 2), bx0 = GRID_W + 2;
   const m3 = pages > 1 ? Math.floor((PW - 2) / 3) : 0, lab = m3 && m3 < 44 ? () => null : s => s, ico = m3 >= 44 && m3 < 62 ? () => null : s => s;
-  if (m3) button(bx0, cy1, m3, BH, lab('More'), { icon: ico('play'), tap: () => { UI.page = (UI.page + 1) % pages; } });
-  button(bx0 + m3, cy1, m3 || bw, BH, lab('Book'), { icon: ico('book'), tap: () => { UI.overlay = 'book'; UI.bookPage = 0; sfx('page'); } });
-  button(bx0 + (m3 ? 2 * m3 : bw), cy1, PW - 2 - (m3 ? 2 * m3 : bw), BH, lab('Party'), { icon: ico('party'), on: UI.overlay === 'party', tap: () => { UI.overlay = UI.overlay === 'party' ? null : 'party'; } });
+  if (m3) button(bx0, cy1, m3, NH, m3 >= 44 ? '+' + (avail.length - list.length) + ' more' : '+' + (avail.length - list.length), { col: GOLD, tap: () => { UI.page = (UI.page + 1) % pages; } });
+  button(bx0 + m3, cy1, m3 || bw, NH, lab('Book'), { icon: ico('book'), tap: () => { UI.overlay = 'book'; UI.bookPage = 0; sfx('page'); } });
+  button(bx0 + (m3 ? 2 * m3 : bw), cy1, PW - 2 - (m3 ? 2 * m3 : bw), NH, lab('Party'), { icon: ico('party'), on: UI.overlay === 'party', tap: () => { UI.overlay = UI.overlay === 'party' ? null : 'party'; } });
   const c3 = Math.floor((PW - 2) / 3), wide = c3 >= 44;
-  button(bx0, cy2, c3, BH, wide ? 'Undo' : null, { icon: wide && c3 < 58 ? null : 'undo', tap: doUndo, disabled: !(G.undo && G.undo.length) });
-  button(bx0 + c3, cy2, c3, BH, wide ? 'Paint' : null, { icon: wide && c3 < 58 ? null : 'brush', on: UI.paint, col: UI.paint ? GOLD : BONE, tap: () => { UI.paint = !UI.paint; say(UI.paint ? (UI.sel ? 'Paint on. Swipe the floor to buy.' : 'Paint on. Pick an item, then swipe.') : 'Paint off.', MIST, 2.5); },
+  button(bx0, cy2, c3, NH, wide ? 'Undo' : null, { icon: wide && c3 < 58 ? null : 'undo', tap: doUndo, disabled: !(G.undo && G.undo.length) });
+  button(bx0 + c3, cy2, c3, NH, wide ? 'Paint' : null, { icon: wide && c3 < 58 ? null : 'brush', on: UI.paint, col: UI.paint ? GOLD : BONE, tap: () => { UI.paint = !UI.paint; say(UI.paint ? (UI.sel ? 'Paint on. Swipe the floor to buy.' : 'Paint on. Pick an item, then swipe.') : 'Paint off.', MIST, 2.5); },
     long: () => { UI.info = { l1: 'Paint: buy one on every tile you swipe across.', l2: 'One undo takes back the whole swipe.', t: 5 }; } });
-  button(bx0 + 2 * c3, cy2, PW - 2 - 2 * c3, BH, 'GO', { icon: 'play', col: GOLD, primary: true, tap: () => { setPhase('raid'); sfx('go'); } });
+  button(bx0 + 2 * c3, cy2, PW - 2 - 2 * c3, NH, 'GO', { icon: 'play', col: GOLD, primary: true, tap: () => { setPhase('raid'); sfx('go'); } });
 }
 function itemMenu(i) {
   const it = G.items[i], D = ITEMS[it.t];
@@ -7100,13 +7177,14 @@ function drawDread(x, R) {
   }
 }
 const IV = [
-  { id: 'trigger', label: 'Lever', icon: 'up', help: 'Tap a trap to set it off now.' },
-  { id: 'taunt', label: 'Taunt', icon: 'back', help: 'Tap a floor tile. The nearest hero walks there.' },
-  { id: 'dark', label: 'Lights', icon: 'moon', help: 'Lights out 4s: nobody spots traps.', now: 1 },
+  { id: 'trigger', label: 'Lever', icon: 'up', help: 'Tap a trap. It goes off now, twice as strong.' },
+  { id: 'taunt', label: 'Taunt', icon: 'back', help: 'Tap a tile. A hero walks there, and takes 40% more damage.' },
+  { id: 'dark', label: 'Lights', icon: 'moon', help: 'Dark for 4s. No spotting traps. Heroes bump into each other.', now: 1 },
   { id: 'wake', label: 'Wake', icon: 'zed', help: 'Fallen monsters get up at half health.', now: 1 },
   { id: 'stomp', label: 'Stomp', icon: 'boot', help: 'Every hero stumbles for 1s. Chandeliers fall.', now: 1 },
 ];
 function raidPanelIv(x0, y, w) {
+  const busy = plotting(R), pull = !busy && UI.iv == null && R.dread >= 1 && !R.fightOn && Object.keys(R.c.items).some(k => leverReady(R, +k)), on2 = ((UI.t * 5) | 0) % 2;
   const one = w >= 138, can = !R.over && !R.fightOn && R.dread >= 1;
   const L = IV.filter(v => powerOpen(R.c, v.id)), per = one ? 3 : 2, rows = Math.ceil(L.length / per);
   L.forEach((v, k) => {
@@ -7118,6 +7196,7 @@ function raidPanelIv(x0, y, w) {
         UI.iv = UI.iv === v.id ? null : v.id; if (UI.iv) say(v.help + ' Costs 1 Dread.', BONE);
       },
       long: () => say(v.help + ' Costs 1 Dread.', BONE) });
+    if (can && (busy ? on2 : v.id === 'trigger' && pull)) { frame(bx + 1, by + 1, bw - 2, BH - 2, busy ? RED : GOLD); if (busy) frame(bx + 2, by + 2, bw - 4, BH - 4, ORANGE); }
     if (can) { rect(bx + bw - 9, by + 4, 6, 6, INK); rect(bx + bw - 8, by + 5, 4, 4, PLUM); }
   });
   return y + rows * BH;
@@ -7642,7 +7721,8 @@ function update(dt) {
     if (UI.wipe) { tickWipe(dt); return; }
     if (UI.outro) { if (!UI.paused) tickOutro(dt); return; }
     if (!UI.paused && !R.over) {
-      acc += dt * (R.fightOn ? 1 : UI.speed);
+      // the house holds its breath while you aim, and drops to normal speed while a hero is up to something
+      acc += dt * (R.fightOn ? 1 : UI.iv ? 0.2 : plotting(R) ? 1 : UI.speed);
       let n = 0;
       while (acc >= SIM_DT && n < 12) {
         const wasFight = R.fightOn;
