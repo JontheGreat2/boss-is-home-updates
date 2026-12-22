@@ -18,7 +18,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
 <div id="inset"></div>
 <canvas id="game" width="484" height="264"></canvas>
 <script>
-const GAME_V = 2;
+const GAME_V = 3;
 'use strict';
 // ============================================================
 // THE BOSS IS HOME — data tables (balance lives here)
@@ -51,7 +51,7 @@ const BAL = {
   shovedMult: 1.5, shovedTime: 1.2, comboBypass: 0.5,
   burnDps: 4, burnTime: 3, groundFire: 4, groundFireDps: 8, webBurn: 1.2, ventWarm: 0.35,
   lavaDmg: 20, aggro: 4, batAggro: 7,
-  sellRate: 0.5, maxCounters: 3, learnMin: 10,
+  sellRate: 0.5, moveRate:0.25, maxCounters: 3, learnMin: 10,
   fleeCoward: 0.4, fleeAlone: 0.25,
   healEvery: 3, healAmt: 9, shieldEvery: 8,
   detect: 2, chestLure: 6, wetTime: 3, raidCap: 240,
@@ -348,7 +348,7 @@ const HINTS = {
       build:['Drag spikes onto the dotted route.','Walls bend the route. They never seal it.','Slimes fight. Put one near the spikes.','Tap GO when ready.'],
       raid:['Heroes walk the dotted route.','Speed buttons are on the right.'] },
   1:{ scout:['Red corners: tiles they remember. They avoid them.'],
-      build:['New: oil. Slows heroes. Burns.','Tap a placed item to upgrade or sell it.','Old traps on red tiles get skipped. Move them.'] },
+      build:['New: oil. Slows heroes. Burns.','Tap a placed item to upgrade, move or sell it.','Old traps on red tiles get skipped. Move them.'] },
   2:{ scout:['They bought a counter. See KNOWS below.'],
       build:['New: flame vent. Fires along a line.','Vent into oil makes a Grease Fire.','Combos ignore half of their counters.'] },
 };
@@ -1977,6 +1977,8 @@ const ICON_SRC = {
   up: ['000010000','000111000','001111100','011111110','111111111','000111000','000111000','000111000','000111000'],
   sell: ['000010000','001111100','011010000','011010000','001111000','000010110','000010110','001111100','000010000'],
   rot: ['001111100','011000110','110000011','110000000','110000010','110000111','011001111','001100000','000000000'],
+  brush: ['000000011','000000111','000001110','000011100','001101000','011110000','111110000','111100000','110000000'],
+  move: ['000010000','000111000','000010000','010010010','111111111','010010010','000010000','000111000','000010000'],
   back: ['000000000','000100000','001100000','011111110','111111111','011111110','001100000','000100000','000000000'],
   fast: ['000000000','100010000','110011000','111011100','111111111','111011100','110011000','100010000','000000000'],
   sound: ['000010000','000110010','011110101','111110001','111110101','111110001','011110101','000110010','000010000'],
@@ -2301,6 +2303,20 @@ function upgradeItem(c, i, choice) {
 }
 function sellValue(it, c) { return perk(c, 'recycle') ? it.spent : it.today + Math.floor((it.spent - it.today) * BAL.sellRate); }
 function sellItem(c, i) { const it = c.items[i]; if (!it) return; pushUndo(c); c.gold += sellValue(it, c); delete c.items[i]; }
+// moving keeps the upgrades. Free on the day it was bought, later a quarter of what it cost
+function moveCost(it, c) { return perk(c, 'recycle') ? 0 : Math.ceil((it.spent - it.today) * BAL.moveRate); }
+function canMove(c, from, i) {
+  const it = c.items[from]; if (!it) return { ok: false, why: 'Nothing to move.' };
+  if (moveCost(it, c) > c.gold) return { ok: false, why: 'Not enough gold.' };
+  if (i === from) return { ok: false, why: 'It is already there.' };
+  const items = Object.assign({}, c.items); delete items[from];
+  return canPlace(Object.assign({}, c, { items, gold: Infinity }), it.t, i);
+}
+function moveItem(c, from, i) {
+  const r = canMove(c, from, i); if (!r.ok) return r;
+  pushUndo(c); const it = c.items[from]; c.gold -= moveCost(it, c); delete c.items[from]; c.items[i] = it;
+  return r;
+}
 function rotateItem(c, i) {
   const it = c.items[i]; if (!it || !ITEMS[it.t].dir) return;
   pushUndo(c); it.dir = (it.dir + 1) % 4;
@@ -3803,7 +3819,7 @@ function loadHints() {
 function advanceHint() { UI.hint = UI.hintList.shift() || null; UI.hintT = 0; }
 
 function setPhase(p) {
-  G.phase = p; UI.menu = null; UI.overlay = null; UI.info = null; UI.drag = null; UI.mapPeek = false;
+  G.phase = p; UI.menu = null; UI.overlay = null; UI.info = null; UI.drag = null; UI.stroke = null; UI.move = null; UI.mapPeek = false;
   if (p === 'build') { UI.sel = null; routesDirty(); }
   if (p === 'raid') { R = createRaid(G); UI.stains = []; R.manual = true; UI.view = 'dungeon'; UI.outro = null; UI.wipe = null; UI.iv = null; UI.joy = null; UI.paused = false; UI.raidEndT = 0; UI.logSeen = 0; G.undo = []; UI.banner = { t: 1.8, max: 1.8, big: 'NIGHT ' + (G.night + 1), small: G.party.length + ' heroes at the door. They look keen.', col: GOLD }; }
   loadHints();
@@ -3829,28 +3845,65 @@ function toInternal(e) { const r = cv.getBoundingClientRect(); return [(e.client
 function sameBtn(a, b) { return a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h; }
 function hitBtn(x, y) { for (let k = BTN.length - 1; k >= 0; k--) { const b = BTN[k]; if (x >= b.x && y >= b.y && x < b.x + b.w && y < b.y + b.h) return b; } return null; }
 function gridTileAt(x, y) { const tx = Math.floor(x / TS), ty = Math.floor((y - HUD_H) / TS); return (tx >= 0 && ty >= 0 && tx < GW && ty < GH && x < GRID_W) ? idx(tx, ty) : -1; }
-function previewTile() { return gridTileAt(PTR.x, PTR.y - (PTR.touch ? 27 : 0)); }
+// While dragging, the item floats above the finger so it can be seen. A plain tap goes exactly where it lands.
+function previewTile(p) { p = p || PTR; return gridTileAt(p.x, p.y - (PTR.touch && PTR.moved ? 27 : 0)); }
+// Fingers are blunt: a near miss counts for the closest button or item
+function boxGap(x, y, bx, by, w, h) { return Math.hypot(Math.max(bx - x, 0, x - bx - w), Math.max(by - y, 0, y - by - h)); }
+function touchBtn(x, y) {
+  const hit = hitBtn(x, y); if (hit || !PTR.touch) return hit;
+  if (G && !UI.overlay && (G.phase === 'build' || G.phase === 'raid') && gridTileAt(x, y) >= 0) return null;
+  let best = null, d = 9; for (const b of BTN) { const g = boxGap(x, y, b.x, b.y, b.w, b.h); if (g < d) { d = g; best = b; } } return best;
+}
+function itemTileNear(x, y) {
+  const t = gridTileAt(x, y); if (!PTR.touch || (t >= 0 && G.items[t])) return t;
+  let best = t, d = 8; for (const k in G.items) { const g = boxGap(x, y, ix(+k) * TS, HUD_H + iy(+k) * TS, TS, TS); if (g < d) { d = g; best = +k; } } return best;
+}
+// paint: buy the selected item on every tile the finger crosses
+function startStroke(x, y) { UI.stroke = { x, y, last: -1, n: 0, done: false }; paintTo(x, y); }
+function paintTo(x, y) {
+  const K = UI.stroke, steps = Math.max(1, Math.ceil(Math.hypot(x - K.x, y - K.y) / 6));
+  for (let k = 1; k <= steps && !K.done; k++) {
+    const i = gridTileAt(K.x + (x - K.x) * k / steps, K.y + (y - K.y) * k / steps);
+    if (i < 0 || i === K.last) continue;
+    K.last = i; if (G.items[i]) continue;
+    const r = placeItem(G, UI.sel, i);
+    if (r.ok) { K.n++; sfx(UI.sel === 'wall' ? 'stone' : 'place'); routesDirty(); }
+    else { UI.flashTile = { i, t: 0.4 }; say(r.why, RED); if (itemCost(G, UI.sel) > G.gold) { K.done = true; sfx('no'); } }
+  }
+  K.x = x; K.y = y;
+}
+function endStroke() {
+  const K = UI.stroke; UI.stroke = null;
+  if (K.n > 1) G.undo.splice(G.undo.length - K.n + 1, K.n - 1);      // one swipe, one undo
+  if (UI.sel && itemCost(G, UI.sel) > G.gold) UI.sel = null;
+  if (K.n && UI.hint && G.night <= 2) advanceHint();
+  return K.n;
+}
 cv.addEventListener('pointerdown', e => {
   e.preventDefault(); wakeAudio();
   if (PTR.id != null && PTR.id !== e.pointerId) return;
   PTR.id = e.pointerId; try { cv.setPointerCapture(e.pointerId); } catch (_) {}
   const [x, y] = toInternal(e);
-  Object.assign(PTR, { down: true, x, y, sx: x, sy: y, t0: performance.now(), moved: false, long: false, touch: e.pointerType !== 'mouse', tile: -1 });
-  PTR.btn = hitBtn(x, y);
+  Object.assign(PTR, { down: true, x, y, sx: x, sy: y, t0: performance.now(), moved: false, long: false, touch: e.pointerType !== 'mouse', tile: -1, trail: [] });
+  PTR.btn = touchBtn(x, y);
   if (PTR.btn) { if (PTR.btn.drag && G && G.phase === 'build') UI.drag = { t: PTR.btn.drag, active: false, fromBtn: true }; return; }
   if (G && G.phase === 'raid' && R && R.fightOn && x < GRID_W && y > HUD_H) { UI.joy = { sx: x, sy: y, x, y }; return; }
-  if (G && G.phase === 'raid' && R && UI.iv) { PTR.tile = gridTileAt(x, y); return; }
+  if (G && G.phase === 'raid' && R && UI.iv) { PTR.tile = UI.iv === 'trigger' ? itemTileNear(x, y) : gridTileAt(x, y); return; }
   if (G && G.phase === 'build' && !UI.overlay) {
     const t = gridTileAt(x, y);
-    if (t >= 0 && G.items[t]) PTR.tile = t;
+    if (UI.move != null) { if (t >= 0) UI.drag = { move: UI.move, active: true }; }
+    else if (t >= 0 && UI.sel && UI.paint) { if (G.items[t]) PTR.tile = t; startStroke(x, y); }
+    else if (t >= 0 && G.items[t]) PTR.tile = t;
     else if (t >= 0 && UI.sel) UI.drag = { t: UI.sel, active: true };
-    else if (t >= 0) PTR.tile = t;
+    else if (t >= 0) PTR.tile = itemTileNear(x, y);
   }
 });
 cv.addEventListener('pointermove', e => {
   if (!PTR.down || e.pointerId !== PTR.id) return;
   const [x, y] = toInternal(e); PTR.x = x; PTR.y = y;
-  if (Math.hypot(x - PTR.sx, y - PTR.sy) > 4) PTR.moved = true;
+  PTR.trail.push({ t: performance.now(), x, y }); if (PTR.trail.length > 24) PTR.trail.shift();
+  if (Math.hypot(x - PTR.sx, y - PTR.sy) > (PTR.touch ? clamp(13 * DPR / SCALE, 6, 14) : 4)) PTR.moved = true;   // a wobbling finger is still a tap
+  if (UI.stroke) { paintTo(x, y); return; }
   if (UI.drag && PTR.moved && x < GRID_W && y > HUD_H) UI.drag.active = true;
   if (UI.joy) { UI.joy.x = x; UI.joy.y = y; }
 });
@@ -3859,22 +3912,27 @@ function endPointer(e, cancel) {
   PTR.down = false; PTR.id = null;
   const [x, y] = toInternal(e); PTR.x = x; PTR.y = y;
   if (UI.joy) { UI.joy = null; return; }
+  if (UI.stroke) { if (!endStroke() && !cancel && !PTR.moved && PTR.tile >= 0 && G.items[PTR.tile]) openItem(PTR.tile); return; }
   if (cancel) { UI.drag = null; return; }
   if (UI.drag && UI.drag.active) {
-    const t = previewTile();
-    if (t >= 0) tryPlace(UI.drag.t, t); else if (UI.drag.fromBtn) UI.sel = UI.drag.t;
+    // a finger rolls as it lifts: use where it rested just before
+    const now = performance.now(), rest = PTR.touch && PTR.moved ? PTR.trail.filter(p => now - p.t > 45).pop() : null;
+    const t = previewTile(rest && Math.hypot(rest.x - x, rest.y - y) < 12 ? rest : null);
+    if (UI.drag.move != null) { if (t >= 0) tryMove(UI.drag.move, t); }
+    else if (t >= 0) tryPlace(UI.drag.t, t); else if (UI.drag.fromBtn) UI.sel = UI.drag.t;
     UI.drag = null; return;
   }
   UI.drag = null;
   if (PTR.long) return;
-  if (PTR.btn) { const h = hitBtn(x, y); if (h && sameBtn(h, PTR.btn) && h.tap) { const n = SND.n; h.tap(); if (SND.n === n) sfx('tap'); } return; }
+  if (PTR.btn) { const p = PTR.btn, h = PTR.touch ? (boxGap(x, y, p.x, p.y, p.w, p.h) < 12 ? BTN.slice().reverse().find(b => sameBtn(b, p)) : null) : hitBtn(x, y); if (h && sameBtn(h, PTR.btn) && h.tap) { const n = SND.n; h.tap(); if (SND.n === n) sfx('tap'); } return; }
   if (G && G.phase === 'build' && PTR.tile >= 0 && !PTR.moved) {
-    if (G.items[PTR.tile]) { UI.menu = PTR.tile; UI.sel = null; showItemInfo(G.items[PTR.tile]); sfx('tap'); }
+    if (G.items[PTR.tile]) openItem(PTR.tile);
     else { UI.menu = null; if (!UI.sel) say('Pick an item on the right, then drag it here.', MIST); }
   }
   if (G && (G.phase === 'scout' || G.phase === 'report') && UI.mapPeek) { UI.mapPeek = false; }
   if (G && G.phase === 'raid' && R && UI.iv && PTR.tile >= 0 && !PTR.moved) useIv(UI.iv, PTR.tile);
 }
+function openItem(i) { UI.menu = i; UI.sel = null; showItemInfo(G.items[i]); sfx('tap'); }
 function useIv(type, i) {
   const r = intervene(R, type, i);
   if (r.ok) { UI.iv = null; sfx(type === 'trigger' ? 'lever' : type); }
@@ -3914,6 +3972,7 @@ function backAction() {
   if (UI.info) { UI.info = null; return true; }
   if (UI.menu != null) { UI.menu = null; return true; }
   if (UI.overlay) { UI.overlay = null; return true; }
+  if (UI.move != null) { UI.move = null; return true; }
   if (UI.sel) { UI.sel = null; return true; }
   if (G.phase === 'raid') { if (UI.paused) UI.overlay = 'leave'; else UI.paused = true; return true; }
   UI.overlay = 'menu'; return true;
@@ -3933,7 +3992,12 @@ function tryPlace(t, i) {
   if (itemCost(G, t) > G.gold) UI.sel = null;
   if (UI.hint && G.night <= 2) advanceHint();
 }
-function doUndo() { if (undo(G)) { routesDirty(); UI.menu = null; sfx('undo'); say('Undone.', MIST, 1.2); } else { sfx('no'); say('Nothing to undo.', MIST, 1.2); } }
+function tryMove(from, i) {
+  const r = moveItem(G, from, i);
+  if (!r.ok) { UI.flashTile = { i, t: 0.5 }; say(r.why, RED); sfx('no'); return; }
+  UI.move = null; sfx(G.items[i].t === 'wall' ? 'stone' : 'place'); routesDirty(); say('Moved.', MIST, 1.2);
+}
+function doUndo() { if (undo(G)) { routesDirty(); UI.menu = null; UI.move = null; sfx('undo'); say('Undone.', MIST, 1.2); } else { sfx('no'); say('Nothing to undo.', MIST, 1.2); } }
 function showItemInfo(it) {
   const D = ITEMS[it.t || it];
   const t = it.t || it;
@@ -4297,11 +4361,12 @@ function drawWorld(showRoute) {
   if (c.phase === 'build') {
     const sel = UI.menu != null ? UI.menu : null;
     if (sel != null && c.items[sel]) { drawEffectTiles(effectTiles(c, sel, c.items[sel], terr), effectCol(c.items[sel].t)); frame(ix(sel) * TS, HUD_H + iy(sel) * TS, TS, TS, GOLD); frame(ix(sel) * TS + 1, HUD_H + iy(sel) * TS + 1, TS - 2, TS - 2, INK); }
+    if (UI.move != null && c.items[UI.move] && ((t * 3 | 0) % 2)) frame(ix(UI.move) * TS, HUD_H + iy(UI.move) * TS, TS, TS, GOLD);
     if (UI.drag && UI.drag.active) {
       const pt = previewTile();
       if (pt >= 0) {
-        const ok = canPlace(c, UI.drag.t, pt).ok;
-        const fake = { t: UI.drag.t, lvl: 0, dir: ITEMS[UI.drag.t].dir ? bestDir(c, pt, UI.drag.t) : 0 };
+        const mv = UI.drag.move, ok = (mv != null ? canMove(c, mv, pt) : canPlace(c, UI.drag.t, pt)).ok;
+        const fake = mv != null ? c.items[mv] : { t: UI.drag.t, lvl: 0, dir: ITEMS[UI.drag.t].dir ? bestDir(c, pt, UI.drag.t) : 0 };
         if (ok) { drawItem(fake, pt, ch); drawEffectTiles(effectTiles(c, pt, fake, terr), effectCol(fake.t)); }
         const qx = ix(pt) * TS, qy = HUD_H + iy(pt) * TS;
         frame(qx - 1, qy - 1, TS + 2, TS + 2, INK); frame(qx, qy, TS, TS, ok ? GREEN : RED); frame(qx + 1, qy + 1, TS - 2, TS - 2, INK);
@@ -4430,6 +4495,13 @@ function itemIcon(t, dim) {
 function buildPanel() {
   const S = BH, cols = Math.floor((PW - 2) / S), x0 = GRID_W + 2 + Math.floor((PW - 2 - cols * S) / 2), y0 = HUD_H;
   if (UI.menu != null && G.items[UI.menu]) return itemMenu(UI.menu);
+  if (UI.move != null && G.items[UI.move]) {
+    const mc = moveCost(G.items[UI.move], G); let ty = HUD_H + 8;
+    for (const l of wrap('Tap the new tile for the ' + ITEMS[G.items[UI.move].t].name.toLowerCase() + '.', PW - 14)) { text(l, GRID_W + 8, ty, BONE); ty += LH; }
+    text(mc ? 'Costs ' + mc + 'G' : 'Free today', GRID_W + 8, ty + 4, GOLD);
+    button(GRID_W + 2, VIEW_H - STRIP_H - 44, PW - 2, 44, 'Cancel', { icon: 'back', tap: () => { UI.move = null; } });
+    return;
+  }
   const avail = unlockedItems(G.night);
   const per = cols * 4, pages = Math.ceil(avail.length / per);
   if (UI.page >= pages) UI.page = 0;
@@ -4451,8 +4523,11 @@ function buildPanel() {
   if (pages > 1) button(bx0, cy1, bw, BH, 'More', { icon: 'play', tap: () => { UI.page = (UI.page + 1) % pages; } });
   else button(bx0, cy1, bw, BH, 'Book', { icon: 'book', tap: () => { UI.overlay = 'book'; sfx('page'); } });
   button(bx0 + bw, cy1, PW - 2 - bw, BH, 'Party', { icon: 'party', on: UI.overlay === 'party', tap: () => { UI.overlay = UI.overlay === 'party' ? null : 'party'; } });
-  button(bx0, cy2, bw, BH, 'Undo', { icon: 'undo', tap: doUndo, disabled: !(G.undo && G.undo.length) });
-  button(bx0 + bw, cy2, PW - 2 - bw, BH, 'GO', { icon: 'play', col: GOLD, primary: true, tap: () => { setPhase('raid'); sfx('go'); } });
+  const c3 = Math.floor((PW - 2) / 3), wide = c3 >= 44;
+  button(bx0, cy2, c3, BH, wide ? 'Undo' : null, { icon: wide && c3 < 58 ? null : 'undo', tap: doUndo, disabled: !(G.undo && G.undo.length) });
+  button(bx0 + c3, cy2, c3, BH, wide ? 'Paint' : null, { icon: wide && c3 < 58 ? null : 'brush', on: UI.paint, col: UI.paint ? GOLD : BONE, tap: () => { UI.paint = !UI.paint; say(UI.paint ? (UI.sel ? 'Paint on. Swipe the floor to buy.' : 'Paint on. Pick an item, then swipe.') : 'Paint off.', MIST, 2.5); },
+    long: () => { UI.info = { l1: 'Paint: buy one on every tile you swipe across.', l2: 'One undo takes back the whole swipe.', t: 5 }; } });
+  button(bx0 + 2 * c3, cy2, PW - 2 - 2 * c3, BH, 'GO', { icon: 'play', col: GOLD, primary: true, tap: () => { setPhase('raid'); sfx('go'); } });
 }
 function itemMenu(i) {
   const it = G.items[i], D = ITEMS[it.t];
@@ -4473,6 +4548,7 @@ function itemMenu(i) {
     button(x0, y, w, bh, ['Upgrade', upgradeCost(it, G) + 'G'], { icon: 'up', col: GOLD, tap: () => { UI.overlay = 'up'; UI.upSel = it.lvl === 0 ? 0 : null; UI.info = null; } }); y += bh;
   }
   if (D.dir) { button(x0, y, w, bh, 'Rotate', { icon: 'rot', tap: () => { rotateItem(G, i); routesDirty(); sfx('turn'); } }); y += bh; }
+  { const mc = moveCost(it, G); button(x0, y, w, bh, ['Move', mc ? mc + 'G' : 'free'], { icon: 'move', disabled: mc > G.gold, tap: () => { UI.move = i; UI.menu = null; UI.info = null; say('Tap where it should go.', MIST); } }); y += bh; }
   button(x0, y, w, bh, ['Sell', '+' + sellValue(it, G) + 'G'], { icon: 'coin', tap: () => { sellItem(G, i); UI.menu = null; routesDirty(); sfx('sell'); if (UI.hint && G.night <= 2) advanceHint(); } }); y += bh;
   button(x0, VIEW_H - STRIP_H - bh, w, bh, 'Back', { icon: 'back', tap: () => { UI.menu = null; UI.info = null; } });
 }
