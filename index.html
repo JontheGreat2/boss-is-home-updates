@@ -18,7 +18,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
 <div id="inset"></div>
 <canvas id="game" width="484" height="264"></canvas>
 <script>
-const GAME_V = 15;
+const GAME_V = 16;
 'use strict';
 // ============================================================
 // THE BOSS IS HOME — data tables (balance lives here)
@@ -582,7 +582,7 @@ const HINTS = {
 
 // ============================================================
 // The story: "The wrong address". Scenes, choices, rivals and endings.
-// Who speaks: b = the boss, n = nobody, w = the visitor in the frame.
+// Who speaks: b = the boss, n = nobody, w = the visitor in the frame, k = a knight.
 // Choices are kind (k:1) or hard (k:-1). Every effect is written on its button.
 // ============================================================
 const STORY_WHO = {
@@ -605,9 +605,9 @@ const SCRAPS = [
 ];
 
 const CHAPTER_SCENES = [
-  { say:[['n','Evening. The kettle is on. The chair is warm.'], ['n','Then somebody kicks the door in.'], ['b','They have a map. My house is on it.'], ['b','I never asked to be on a map.']] },
+  { say:[['n','Evening. The kettle is on. The chair is warm.'], ['n','Then somebody kicks the door in.'], ['k','This is the place. It is on the map.'], ['b','Why is my house on a map?']] },
   { say:[['n','They have found the stairs to the catacombs.'], ['b','Those are private. My grandmother is down there.'], ['b','Somebody is sending them. I want a name.']] },
-  { say:[['n','Now they come in past the boiler.'], ['b','The map shows a tower. I have no tower.'], ['b','Whose house is this supposed to be?']] },
+  { say:[['n','Now they come in past the boiler.'], ['b','They all ask about a tower. I have none.'], ['b','Whose house is this supposed to be?']] },
   { say:[['n','They have given up on being subtle.'], ['b','Two doors now. Neither of them has knocked.'], ['b','I only want to sit down.']] },
   { say:[['n','The attic. Nobody has been up here for years.'], ['n','From the window you can see the whole lane.'], ['n','Number 9 has a tall black tower.'], ['b','Oh.']] },
 ];
@@ -8246,30 +8246,21 @@ function logo() {
   pass(0, 0, GOLD); pass(0, 0, BONE, 0, 9); pass(0, 0, ORANGE, 30);
   return LOGO = c;
 }
-// A furnished room for the title and the ending: back wall, torches, door on the left.
-function drawRoom(ch, wallY, t) {
-  const T = SI.chapter[ch];
-  for (let y = wallY + 18; y < VIEW_H; y += TS) for (let x = 0; x < W; x += TS) put(T.floors[tileVar(x / TS, (y - wallY) / TS | 0)], x, y);
-  for (let x = 0; x < W; x += TS) { put(T.cap, x, wallY - 14); put(T.face, x, wallY); put(T.face, x, wallY + 8); }
-  rect(0, wallY + 18 + 14, W, 2, INK);
-}
 function drawActor(n, clip, x, y, flip, off, white) { const u = ART.units[n][clip]; unitShadow(x - 12, y - 24, 20); put(unitImg(n, clip, loopAt(u, UI.t + (off || 0)), flip, ''), x - 18, y - 36); }
 function drawTitle() {
   const cx = Math.floor(W / 2), t = UI.t, bx = Math.round(W * 0.66), floorY = 172;
   rect(0, 0, W, VIEW_H, INK);
-  drawRoom(0, 68, t);
+  drawStage(0, 66, 142);
   for (const tx of [0.3, 0.5, 0.88]) drawTorch(Math.round(W * tx), 82, t, tx * 10 | 0);
-  put(SI.chapter[0].door, 12, 82);
+  drawFrontDoor(20, 76);
   // the boss looks as grand as your best save
   let best = 1; for (let k = 0; k < 3; k++) { const i = slotInfo(k); if (i && !i.broken) best = Math.max(best, i.lvl); }
-  drawActor('skeleton', 'idle', bx + 62, 138, 1, 0.3);
-  put(unitImg('bat', 'idle', loopAt(ART.units.bat.idle, t), 1, ''), bx - 72, 92 + Math.round(Math.sin(t * 1.6) * 3));
+  drawActor('skeleton', 'idle', bx + 62, 150, 1, 0.3);
+  put(unitImg('bat', 'idle', loopAt(ART.units.bat.idle, t), 1, ''), bx - 72, 88 + Math.round(Math.sin(t * 1.6) * 3));
   drawBossAt(bx - 30, 96, false, bossTier(best));
   drawActor('slime', 'idle', bx + 52, 172, 1, 0.1); drawActor('slimelet', 'idle', bx - 52, 170, 0, 0.5);
-  // the party, one step inside the door and arguing about who goes first
-  const g = Math.round(W * 0.09);
-  drawActor('paladin', 'idle', g + 22, 134, 0, 0.7); drawActor('mage', 'idle', g + 60, 136, 0, 0.2);
-  drawActor('cleric', 'idle', g, 158, 0, 0.9); drawActor('rogue', 'idle', g + 44, 160, 0, 0.4); drawActor('knight', 'idle', g + 82, 166, 0, 0);
+  // the party, just inside the door and arguing about who goes first
+  ['cleric', 'paladin', 'rogue', 'mage', 'knight'].forEach((n, k) => drawActor(n, 'idle', 86 + k * 36, 158 + (k & 1) * 14, 0, k * 0.23));
   const L = logo(); ctx.drawImage(L, Math.round(cx - L.width / 4), 8, L.width / RES, L.height / RES);
   text('He would like a quiet evening.', cx, 42, BONE, 'center', INK);
   const sw = Math.min(150, Math.floor((W - 24) / 3) - 4), gap = 6, x0 = cx - Math.floor((3 * sw + 2 * gap) / 2), y0 = 192;
@@ -8665,36 +8656,45 @@ function drawFrontDoor(x, y) {   // the front door, just after the kick
   // half of the door still hangs there
   rect(x, y, 13, 65, INK); rect(x + 1, y + 1, 11, 63, BROWN); rect(x + 1, y + 1, 1, 63, ORANGE); for (const a of [4, 8]) rect(x + a, y + 1, 0.5, 63, WINE); rect(x, y + 8, 12, 3, INK); rect(x, y + 9, 11, 1, MIST); rect(x, y + 50, 12, 3, INK); rect(x, y + 51, 11, 1, MIST);
   for (const [a, h] of [[22, 6], [28, 3], [35, 5]]) { rect(x + 9, y + a, 4, h, INK); }
-  rect(x + 14, y + 66, 26, 5, INK); rect(x + 15, y + 67, 24, 3, BROWN); rect(x + 15, y + 67, 24, 1, ORANGE); rect(x + 38, y + 72, 12, 4, INK); rect(x + 39, y + 73, 10, 2, BROWN);
+  rect(x + 8, y + 71, 30, 6, INK); rect(x + 9, y + 72, 28, 4, BROWN); rect(x + 9, y + 72, 28, 1, ORANGE); rect(x + 34, y + 79, 14, 5, INK); rect(x + 35, y + 80, 12, 3, BROWN); rect(x + 35, y + 80, 12, 0.5, ORANGE);
 }
 function drawTeaTable(x, y) {
   rect(x - 9, y - 11, 18, 4, INK); rect(x - 8, y - 10, 16, 2, BROWN); rect(x - 8, y - 10, 16, 0.5, ORANGE); for (const a of [-7, 4]) { rect(x + a, y - 7, 3, 7, INK); rect(x + a + 1, y - 7, 1, 6, BROWN); }
-  for (const a of [-6, 1]) { rect(x + a, y - 16, 5, 5, INK); rect(x + a + 0.5, y - 15.5, 4, 4, BONE); rect(x + a + 0.5, y - 15.5, 4, 1, BROWN); { const o = a < 0 ? x + a - 1.5 : x + a + 5; rect(o, y - 15, 1.5, 3, INK); rect(o + (a < 0 ? 0.5 : 0), y - 14.5, 1, 2, BONE); } const p = (UI.t * 0.6 + (a > 0 ? 0.5 : 0)) % 1; if (p < 0.8) for (let q = 0; q < 3; q++) rect(x + a + 2 + ((q + (p * 6 | 0)) % 2) * 0.5, y - 18 - p * 7 - q, 0.5, 1, MIST); }
+  for (const a of [-6, 1]) { rect(x + a, y - 16, 5, 5, INK); rect(x + a + 0.5, y - 15.5, 4, 4, BONE); rect(x + a + 0.5, y - 15.5, 4, 1, BROWN); { const o = a < 0 ? x + a - 1.5 : x + a + 5; rect(o, y - 15, 1.5, 3, INK); rect(o + (a < 0 ? 0.5 : 0), y - 14.5, 1, 2, BONE); } for (let q = 0; q < 3; q++) rect(x + a + 1.5 + ((q + (UI.t * 2 | 0) + (a > 0 ? 1 : 0)) % 2), y - 19 - q * 2, 1, 2, MIST); }
 }
-const SPOKEN = { b: 'You: ', n: '' };
+// a room seen from the front: a tall back wall for doors and pictures, and a strip of floor to stand on
+function drawStage(ch, top, foot) {
+  const T = SI.chapter[ch], y0 = top + 9;
+  for (let y = foot + 3; y < VIEW_H; y += TS) for (let x = 0; x < W; x += TS) put(T.floors[tileVar(x / TS, (y - foot) / TS | 0)], x, y);
+  rect(0, y0, W, foot - y0, NIGHT);
+  for (let y = y0 + 8, r = 0; y < foot - 2; y += 9, r++) { rect(0, y, W, 0.5, INK); for (let x = (r % 2) * 13 + 6; x < W; x += 26) rect(x, y + 0.5, 0.5, 8.5, INK); }
+  for (let x = 0; x < W; x += TS) { put(T.cap, x, top - 14); ctx.drawImage(T.face, 0, 0, T.face.width, 9 * RES, x, top, TS, 9); }
+  rect(0, y0, W, 2, INK); rect(0, foot - 2, W, 6, INK); rect(0, foot - 1, W, 3, BROWN); rect(0, foot - 1, W, 0.5, ORANGE); rect(0, foot + 1.5, W, 0.5, WINE);
+}
+const SPOKEN = { b: 'You: ', n: '', k: 'Knight: ' };
 function drawScene() {
   const reply = UI.reply, id = reply ? null : G.scenes[0], S = reply || sceneOf(G, id);
   if (!UI.sc || UI.sc.key !== (reply || id)) { UI.sc = { key: reply || id, k: reply ? reply.say.length : 1, t0: UI.t, full: reply ? UI.t : 0 }; if (!reply) sfx('page'); }
   const Q = UI.sc, ch = G.phase === 'ending' ? CHAPTERS.length - 1 : chapterOf(G.night), t = UI.t, done = Q.k >= S.say.length;
   if (done && !Q.full) Q.full = t;
-  rect(0, 0, W, VIEW_H, INK); drawRoom(ch, 48, t);
+  rect(0, 0, W, VIEW_H, INK); drawStage(ch, 34, 130);
   drawTorch(Math.round(W * 0.5) - 76, 60, t, 2); drawTorch(Math.round(W * 0.5) + 76, 60, t, 5);
   const bx = W - 84, mid = Math.floor(W / 2), kind = reply ? '' : id.split(':')[0];
   drawBossAt(bx, 66, false);
   // the household by the chair, and whoever came along with the visitor
-  drawActor('skeleton', 'idle', bx - 14, 122, 1, 0.3); drawActor('slime', 'idle', bx - 30, 146, 1, 0.1); if (W > 520) put(unitImg('bat', 'idle', loopAt(ART.units.bat.idle, t), 1, ''), bx - 66, 72 + Math.round(Math.sin(t * 1.6) * 3));
-  if (kind === 'before' || kind === 'back') G.party.slice(0, 6).sort((a, b) => (b.champ ? 1 : 0) - (a.champ ? 1 : 0)).forEach((h, k) => drawActor(h.cls, 'idle', 106 + (k >> 1) * 40 + (k & 1) * 20, 109 + (k & 1) * 37, 0, k * 0.37));
-  else if (S.who === 'pip') drawActor('rogue', 'idle', 112, 140, 0, 0.2);
+  drawActor('skeleton', 'idle', bx - 14, 138, 1, 0.3); drawActor('slime', 'idle', bx - 40, 148, 1, 0.1); if (W > 520) put(unitImg('bat', 'idle', loopAt(ART.units.bat.idle, t), 1, ''), bx - 66, 68 + Math.round(Math.sin(t * 1.6) * 3));
+  if (kind === 'before' || kind === 'back') G.party.slice(0, 6).sort((a, b) => (b.champ ? 1 : 0) - (a.champ ? 1 : 0)).forEach((h, k) => drawActor(h.cls, 'idle', 108 + k * 33, 140 + (k & 1) * 8, 0, k * 0.37));
+  else if (S.who === 'pip') drawActor('rogue', 'idle', 112, 146, 0, 0.2);
   if (S.who) {
-    drawPlate('frame', 12, 68, 72, 72, framePlate); put(storyImg(S.who), 20, 76);
-    if (S.scrap != null && S.scrap >= 0) { drawMap(mid - 60, 70, S.scrap); if (S.who === 'cogg') put(storyImg('block'), mid + 66, 124); }
+    drawPlate('frame', 12, 54, 72, 72, framePlate); put(storyImg(S.who), 20, 62);
+    if (S.scrap != null && S.scrap >= 0) { drawMap(mid - 60, 50, S.scrap); if (S.who === 'cogg') put(storyImg('block'), mid + 66, 124); }
   } else {
     const c = +id.split(':')[1];
-    if (c === 4) drawAtticWindow(26, 72);
-    else { drawFrontDoor(20, 74); [['knight', 'rogue'], ['mage', 'knight'], ['cleric', 'mage'], ['paladin', 'cleric']][c].forEach((n, k) => drawActor(n, 'idle', 96 + k * 36, 136 + k * 10, 0, k * 0.4)); }
-    bigText('CHAPTER ' + (c + 1), mid, 16, BONE, 'center', INK);
+    if (c === 4) drawAtticWindow(26, 57);
+    else { drawFrontDoor(20, 64); [['knight', 'rogue'], ['mage', 'knight'], ['cleric', 'mage'], ['paladin', 'cleric']][c].forEach((n, k) => drawActor(n, 'idle', 96 + k * 36, 140 + k * 6, 0, k * 0.4)); }
+    bigText('CHAPTER ' + (c + 1), mid, 76, BONE, 'center', INK);
   }
-  ribbon(12, 8, bigW(S.title) + 26, 19); bigText(S.title, 19, 12, GOLD, null, WINE);
+  ribbon(12, 0, bigW(S.title) + 26, 19); bigText(S.title, 19, 4, GOLD, null, WINE);
   // what has been said so far
   rect(0, 152, W, VIEW_H - 152, INK); rect(0, 152, W, 1, BROWN); rect(0, 153, W, 1, WINE);
   let y = 160; const nm = S.who && STORY_WHO[S.who];
@@ -8747,7 +8747,7 @@ function drawStoryPage() {
 function drawEnding() {
   const cx = Math.floor(W / 2), t = UI.t, k = endingOf(G), E = ENDINGS[k], seen = endingsSeen();
   rect(0, 0, W, VIEW_H, INK);
-  drawRoom(k === 'beware' ? 1 : 4, 68, t);
+  drawStage(k === 'beware' ? 1 : 4, 68, 130);
   for (const tx of [0.12, 0.34, 0.66, 0.88]) drawTorch(Math.round(W * tx), 82, t, tx * 10 | 0);
   drawShelf(Math.round(W * 0.23) - 41, 100, TROPHY_KEYS.slice(0, 3), 25); drawShelf(Math.round(W * 0.77) - 41, 100, TROPHY_KEYS.slice(3), 25);
   bigText(E.title, cx, 7, GOLD, 'center', WINE);
