@@ -18,7 +18,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
 <div id="inset"></div>
 <canvas id="game" width="484" height="264"></canvas>
 <script>
-const GAME_V = 17;
+const GAME_V = 18;
 'use strict';
 // ============================================================
 // THE BOSS IS HOME — data tables (balance lives here)
@@ -615,19 +615,19 @@ const CHAPTER_SCENES = [
 // champions: before their raid, after it, and before they come back
 const CHAMP_SCENES = {
   garrow: { before:[['w','Foul lord! Your reign of terror ends tonight!'], ['b','I have never reigned. I mostly garden.'], ['w','The map says otherwise.']],
-    after:[['w','This is not the Tower of Dread?'], ['b','It is a cellar. You are lying in it.'], ['n','A scrap of map falls out of his helmet.']],
+    after:[['w','This is not the Tower of Dread?'], ['b','It is a cellar. You are lying in it.'], ['n','His map is in shreds. One scrap survived.']],
     back:[['w','I have practised. I also brought a snack.']], beaten:[['w','Fine. It is a very nice house.']] },
   vessa: { before:[['w','I have foreseen this evening.'], ['b','And how does it go?'], ['w','It was cloudy.']],
-    after:[['w','The ball said a tower. A big one.'], ['b','Do you see a tower?'], ['n','A scrap of map slides out of her spell book.']],
+    after:[['w','My crystal ball said a tower. A big one.'], ['b','Do you see a tower?'], ['n','A scrap of map slides out of her spell book.']],
     back:[['w','I foresaw losing. This time I looked away.']], beaten:[['w','I see a long rest ahead.']] },
   ambrose: { before:[['w','We come in peace, to destroy you.'], ['b','Those are two different visits.'], ['w','We only had one evening free.']],
-    after:[['w','Forgive us. The map was very clear.'], ['b','Then show me the map.'], ['n','He tears off his piece. He looks relieved.']],
+    after:[['w','Forgive us. The map was very clear.'], ['b','Then show me this tower.'], ['n','He tears off his piece. He looks relieved.']],
     back:[['w','I forgive you. My friends do not.']], beaten:[['w','I forgive you again. This is tiring.']] },
   holloway: { before:[['w','Open up, in the name of justice!'], ['b','It is open. You broke it.'], ['w','Then justice is already inside.']],
     after:[['w','I followed the map to the letter.'], ['b','Where does it say this house?'], ['n','She points. She is still very sure.']],
-    back:[['w','I checked the address. It is still you.']], beaten:[['w','I shall write a strongly worded letter.']] },
+    back:[['w','I checked the address. It still says 6.'], ['b','It means 9.'], ['w','That is just what a 6 would say.']], beaten:[['w','I shall write a strongly worded letter.']] },
   thorne: { before:[['w','I never miss.'], ['b','You have missed the point.'], ['w','I get that a lot.']],
-    after:[['w','I just shoot where the map says.'], ['b','And who makes the map?'], ['w','There is a mark in the corner.']],
+    after:[['w','I just shoot where the map says.'], ['b','And who makes the map?'], ['w','No idea. There is only a stamp.']],
     back:[['w','New arrows. Same address.']], beaten:[['w','Out of arrows. Out of ideas.']] },
   cogg: { before:[['w','I make the maps. My maps are never wrong.'], ['b','The tower is at number 9. This is 6.'], ['w','Reprinting costs money. Removing you is cheaper.']],
     after:[['w','Four thousand copies. Do you know what paper costs?'], ['b','Do you know what doors cost?'], ['n','He hands you the printing block.']] },
@@ -636,7 +636,9 @@ const CHAMP_SCENES = {
 // what you may do with a beaten champion
 const FATE = { ask:'What do you do with them?',
   go: { label:'Let them go home', k:1 }, keep: { label:'Send them the bill', k:-1, eff:{ gold:35 } },
-  goReply:[['w','You are not at all like the map.']], keepReply:[['w','You are charging me for the rug?']],
+  replies:{   // to going home, and to the bill
+    garrow:['You are not at all like the map.', 'You are charging me for the rug?'], vessa:['I did not see that coming.', 'I should have foreseen this.'],
+    ambrose:['Bless you. We will be back.', 'I forgive you. Not the total.'], holloway:['Mercy? From you? I must sit down.', 'Is it itemised? Good.'], thorne:['Fine. I know the way.', 'Can I pay in arrows?'] },
   coggGo: { label:'Help him reprint', k:1, eff:{ xp:60 } }, coggKeep: { label:'Send him the bill', k:-1, eff:{ gold:60 } },
   coggGoReply:[['w','You would do that? After all this?'], ['b','I want it done properly.']], coggKeepReply:[['w','This is eleven pages long.'], ['b','There were a lot of doors.']] };
 
@@ -645,22 +647,22 @@ const EVENTS = [
   { id:'pip1', n:3, who:'pip', say:[['w','Sorry. Which way is out?'], ['w','It is my first raid. I lost the others.']],
     opts:[ { label:'Show Pip out', k:1, eff:{ fewer:1 }, reply:[['w','You are nice. I will remember that.']] },
            { label:'Charge for directions', k:-1, eff:{ gold:25 }, reply:[['w','That was my bus money.']] } ] },
-  { id:'mor1', n:7, who:'morrow', say:[['n','A letter from across the lane, on black paper.'], ['w','Dear number 6. Such a lot of noise.'], ['w','Is it a party? I was not invited.']],
+  { id:'mor1', n:7, who:'morrow', say:[['n','A letter from down the lane, on black paper.'], ['w','Dear number 6. Such a lot of noise.'], ['w','Is it a party? I was not invited.']],
     opts:[ { label:'Write back politely', k:1, eff:{ xp:40 }, reply:[['w','Lovely handwriting. We must have tea.']] },
            { label:'Ignore her loudly', k:-1, eff:{ dread:1 }, reply:[['n','You slam the shutters. It feels good.']] } ] },
-  { id:'post1', n:10, who:'post', say:[['w','Four thousand maps to deliver. Lovely weather.'], ['b','Who sent them?'], ['w','Could not say. My feet hurt.']],
-    opts:[ { label:'Offer him a chair', k:1, eff:{ dread:1 }, reply:[['w','They come at nine. I never said that.']] },
-           { label:'Lose his maps', k:-1, eff:{ forget:1 }, reply:[['w','They were in my bag a minute ago.']] } ] },
+  { id:'post1', n:10, who:'post', say:[['w','Four thousand envelopes. All sealed.'], ['b','Who sent them?'], ['w','Could not say. It is private.']],
+    opts:[ { label:'Offer him a chair', k:1, eff:{ dread:1 }, reply:[['w','The heroes come at nine. I never said that.']] },
+           { label:'Lose his envelopes', k:-1, eff:{ forget:1 }, reply:[['w','They were in my bag a minute ago.']] } ] },
   { id:'pip2', n:14, need:'pip1:0', who:'pip', say:[['w','I got promoted! I told them about you.'], ['w','I said you were polite. They were upset.']],
     opts:[ { label:'Congratulate Pip', k:1, eff:{ gold:20 }, reply:[['w','Here, for the door. I saved up.']] },
            { label:'Ask what they plan', k:-1, eff:{ dread:1 }, reply:[['w','I really should not say. After supper.']] } ] },
-  { id:'pip2b', n:14, need:'pip1:1', who:'pip', say:[['w','I walked home last time. It rained.'], ['w','I would like my bus money back.']],
+  { id:'pip2b', n:14, need:'pip1:1', who:'pip', say:[['w','I walked home last time. It rained.'], ['w','I would like my bus money back.'], ['w','Fares have gone up.']],
     opts:[ { label:'Give it back', k:1, eff:{ gold:-15, xp:40 }, reply:[['w','Thank you. I shall take the bus.']] },
            { label:'What bus money?', k:-1, eff:{}, reply:[['w','I am writing this down.']] } ] },
-  { id:'mor2', n:16, who:'morrow', say:[['w','I get no visitors at all these days.'], ['w','I leave the gate open and light the skulls.'], ['b','How odd.']],
-    opts:[ { label:'Invite her round', k:1, eff:{ fewer:1 }, reply:[['n','One hero meets her on the path. He leaves.']] },
+  { id:'mor2', n:16, who:'morrow', say:[['w','I thought I would call. Nobody visits me.'], ['w','I leave the gate open and light the skulls.'], ['b','How odd.']],
+    opts:[ { label:'See her to the door', k:1, eff:{ fewer:1 }, reply:[['n','A hero meets you both on the step. He leaves.']] },
            { label:'Sell off her umbrella', k:-1, eff:{ gold:30 }, reply:[['w','I had an umbrella when I came in.']] } ] },
-  { id:'post2', n:20, who:'post', say:[['w','The map people want your house measured.'], ['w','For accuracy, they say.'], ['b','Now they care about accuracy.']],
+  { id:'post2', n:20, who:'post', say:[['w','The map people want your house measured.'], ['b','What are they called?'], ['w','They never sign. It is for accuracy.'], ['b','Now they care about accuracy.']],
     opts:[ { label:'Hold the tape', k:1, eff:{ xp:60 }, reply:[['w','Forty steps, one armchair. Very tidy.']] },
            { label:'Give wrong numbers', k:-1, eff:{ forget:1 }, reply:[['w','Nine cellars? I will write nine.']] } ] },
   { id:'pip3', n:22, who:'pip', say:[['w','They want me to lead a raid. Me!'], ['w','Any advice?']],
@@ -719,7 +721,7 @@ function sceneOf(c, id) {
     o.scrap = SCRAPS.findIndex(s => s.from === k);
     o.say = S.after.concat([['n', SCRAPS[o.scrap].line]]);
     o.opts = k === 'cogg' ? [Object.assign({ reply: FATE.coggGoReply }, FATE.coggGo), Object.assign({ reply: FATE.coggKeepReply }, FATE.coggKeep)]
-      : [Object.assign({ reply: FATE.goReply, eff: { rival: k } }, FATE.go), Object.assign({ reply: FATE.keepReply }, FATE.keep)];
+      : [Object.assign({ reply: [['w', FATE.replies[k][0]]], eff: { rival: k } }, FATE.go), Object.assign({ reply: [['w', FATE.replies[k][1]]] }, FATE.keep)];
   }
   if (kind === 'back') { const r = c.story.rivals[k]; if (r && r.wear) o.say = o.say.concat([['n', 'This time with ' + RIVAL.gear[r.wear] + ': ' + Math.round(RIVAL.red * 100) + '% less from ' + CAT_WORD[r.wear] + '.']]); }
   return o;
