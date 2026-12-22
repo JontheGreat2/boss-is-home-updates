@@ -18,7 +18,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
 <div id="inset"></div>
 <canvas id="game" width="484" height="264"></canvas>
 <script>
-const GAME_V = 18;
+const GAME_V = 19;
 'use strict';
 // ============================================================
 // THE BOSS IS HOME — data tables (balance lives here)
@@ -8633,15 +8633,16 @@ const rivalNote = h => h.wear ? 'Back again, with ' + RIVAL.gear[h.wear] + ': ' 
 function storyImg(k) { const key = 'story' + k; if (!FRAMES[key]) FRAMES[key] = paint(k === 'block' ? ART.story.block : typeof k === 'number' ? ART.story.map[k] : ART.story.faces[k]); return FRAMES[key]; }
 function sceneOn() { return !!(G && (UI.reply || G.scenes && G.scenes.length && (G.phase === 'scout' || G.phase === 'ending'))); }
 
-function drawMap(x, y, fresh) {   // the pieces so far; a new one drops into place
+function drawMap(x, y, fresh, t0) {   // the pieces so far; a new one drops into place at t0, when it is handed over
   rect(x - 3, y - 3, 126, 81, INK); frame(x - 3, y - 3, 126, 81, BROWN); rect(x, y, 120, 75, NIGHT);
   for (let q = 0; q < 6; q++) {
     if (!G.story.scraps.includes(q)) continue;
-    const t = q === fresh && UI.sc ? Math.min(1, (UI.t - UI.sc.t0) * 2.2) : 1;
+    if (q === fresh && !t0) continue;
+    const t = q === fresh ? Math.min(1, (UI.t - t0) * 2.2) : 1;
     if (t < 1 && ((UI.t * 12) | 0) % 2) continue;
     put(storyImg(q), x, y - Math.round((1 - t) * 14));
   }
-  if (G.story.scraps.length < 6) [[21, 34], [100, 34], [60, 34], [60, 60], [100, 62], [21, 62]].forEach(([a, b], q) => { if (!G.story.scraps.includes(q)) bigText('?', x + a, y + b - 9, SLATE, 'center'); });
+  [[21, 34], [100, 34], [60, 34], [60, 62], [100, 62], [21, 62]].forEach(([a, b], q) => { if (!G.story.scraps.includes(q) || (q === fresh && !t0)) bigText('?', x + a, y + b - 9, SLATE, 'center'); });
 }
 function drawAtticWindow(x, y) {   // number 9, seen from the attic
   rect(x - 4, y - 4, 84, 72, INK); rect(x - 3, y - 3, 82, 70, BROWN); rect(x - 3, y - 3, 82, 1, ORANGE); rect(x, y, 76, 64, INK); rect(x + 1, y + 1, 74, 62, NAVY);
@@ -8651,14 +8652,41 @@ function drawAtticWindow(x, y) {   // number 9, seen from the attic
   rect(x + 38, y + 26, 2, 4, GOLD); rect(x + 43, y + 35, 2, 4, ((UI.t * 0.7) | 0) % 4 ? GOLD : INK);
   rect(x + 37, y, 2, 64, BROWN); rect(x, y + 32, 76, 2, BROWN); rect(x - 7, y + 66, 90, 4, INK); rect(x - 6, y + 66, 88, 2, BROWN);
 }
-function drawFrontDoor(x, y) {   // the front door, just after the kick
+function doorway(x, y) {   // the stone surround every way in shares
   rect(x - 7, y - 7, 50, 73, INK); rect(x - 6, y - 6, 48, 71, SLATE); rect(x - 6, y - 6, 48, 1, MIST); rect(x - 6, y - 6, 1, 71, DUSK);
   for (let k = 0; k < 6; k++) { rect(x - 6, y + 4 + k * 11, 6, 1, INK); rect(x + 36, y + 4 + k * 11, 6, 1, INK); } for (const a of [6, 18, 30]) rect(x + a, y - 6, 1, 6, INK);
-  rect(x, y, 36, 65, INK); rect(x + 1, y + 1, 34, 40, NAVY); for (const [a, b] of [[6, 6], [15, 12], [27, 5], [22, 20], [9, 24]]) rect(x + a, y + b, 1, 1, BONE); rect(x + 1, y + 41, 34, 24, MOSS);
-  // half of the door still hangs there
-  rect(x, y, 13, 65, INK); rect(x + 1, y + 1, 11, 63, BROWN); rect(x + 1, y + 1, 1, 63, ORANGE); for (const a of [4, 8]) rect(x + a, y + 1, 0.5, 63, WINE); rect(x, y + 8, 12, 3, INK); rect(x, y + 9, 11, 1, MIST); rect(x, y + 50, 12, 3, INK); rect(x, y + 51, 11, 1, MIST);
-  for (const [a, h] of [[22, 6], [28, 3], [35, 5]]) { rect(x + 9, y + a, 4, h, INK); }
-  rect(x + 8, y + 71, 30, 6, INK); rect(x + 9, y + 72, 28, 4, BROWN); rect(x + 9, y + 72, 28, 1, ORANGE); rect(x + 34, y + 79, 14, 5, INK); rect(x + 35, y + 80, 12, 3, BROWN); rect(x + 35, y + 80, 12, 0.5, ORANGE);
+  rect(x, y, 36, 65, INK);
+}
+function drawShutDoor(x, y) {      // before anybody has kicked it
+  doorway(x, y); rect(x + 1, y + 1, 34, 63, BROWN); rect(x + 1, y + 1, 34, 1, ORANGE); rect(x + 1, y + 1, 1, 63, ORANGE); for (const a of [9, 18, 27]) rect(x + a, y + 2, 0.5, 62, WINE);
+  for (const a of [8, 50]) { rect(x, y + a, 36, 3, INK); rect(x + 1, y + a + 1, 34, 1, MIST); } rect(x + 28, y + 30, 5, 6, INK); rect(x + 29, y + 31, 3, 4, GOLD); rect(x + 30, y + 33, 1, 1, INK);
+}
+function drawStairs(x, y) {        // steps coming down into the catacombs
+  doorway(x, y);
+  rect(x + 1, y + 62, 34, 2, SLATE);
+  for (let k = 0; k < 7; k++) { const w = 34 - k * 3, h = 8 - k * 0.5, yy = y + 64 - (k + 1) * 8 + k * (k + 1) * 0.25; rect(x + 18 - w / 2, yy, w, h, k < 2 ? SLATE : k < 5 ? NIGHT : NIGHT); rect(x + 18 - w / 2, yy, w, 1, k < 2 ? MIST : k < 5 ? DUSK : SLATE); rect(x + 18 - w / 2, yy + h - 0.5, w, 0.5, INK); }
+}
+function drawBoiler(x, y) {        // a dark doorway, and the boiler you squeeze past
+  rect(x + 26, y + 10, 30, 56, INK); rect(x + 27, y + 11, 28, 55, SLATE); rect(x + 27, y + 11, 28, 1, MIST); rect(x + 30, y + 15, 22, 51, INK);
+  rect(x + 8, y - 21, 9, 22, INK); rect(x + 9, y - 21, 7, 22, SLATE); rect(x + 9, y - 21, 1.5, 22, MIST); rect(x + 7, y - 10, 11, 4, INK); rect(x + 8, y - 9, 9, 2, DUSK);
+  for (const a of [-4, 23]) { rect(x + a, y + 60, 7, 12, INK); rect(x + a + 1, y + 60, 5, 11, SLATE); }
+  rect(x - 5, y, 36, 64, INK); rect(x - 7, y + 4, 40, 56, INK); rect(x - 4, y + 1, 34, 62, SLATE); rect(x - 6, y + 5, 38, 54, SLATE); rect(x - 6, y + 5, 2, 54, DUSK); rect(x - 4, y + 1, 34, 1, MIST); rect(x + 28, y + 5, 4, 54, NIGHT);
+  for (const b of [12, 52]) { rect(x - 7, y + b, 40, 3, INK); rect(x - 6, y + b + 0.5, 38, 2, BROWN); for (let a = 0; a < 5; a++) rect(x - 3 + a * 8, y + b + 1, 1, 1, GOLD); }
+  for (const [a, h] of [[3, 13], [2, 11], [0, 7]]) rect(x + 13 - 6.5 + a, y + 23 - h / 2, 13 - 2 * a, h, INK); for (const [a, h] of [[3, 11], [2, 9], [1, 7]]) rect(x + 13 - 6.5 + a, y + 23 - h / 2, 13 - 2 * a, h, BONE);
+  for (const [a, b] of [[-3.5, 0], [-2.5, -2.5], [0, -4], [2.5, -2.5], [3.5, 0]]) rect(x + 12.5 + a, y + 22.5 + b, 1, 1, SLATE); for (let k = 0; k < 4; k++) rect(x + 12.5 + k * 0.5, y + 23 - k, 1, 1, RED);
+  rect(x + 2, y + 32, 22, 18, INK); rect(x + 3, y + 33, 20, 16, WINE); rect(x + 5, y + 35, 16, 13, INK); for (const a of [9, 17]) drawFlame(x + a, y + 48, UI.t, a, false); for (const a of [8.5, 12.5, 16.5]) rect(x + a, y + 35, 1, 13, SLATE);
+}
+function plank(x, y, w, flip) {     // a bit of door on the floor, one end torn, lying slightly askew
+  for (let k = 0; k < w; k++) { const q = flip ? w - 1 - k : k, dy = k > w / 2 ? 1 : 0, cut = q > w - 5 ? [1, 0, 2, 1][q - w + 4] : 0; rect(x + k, y + dy + cut * 0.5, 1, 6 - cut, INK); if (q > 0 && q < w - 1) { rect(x + k, y + dy + 1 + cut * 0.5, 1, 4 - cut, BROWN); rect(x + k, y + dy + 1 + cut * 0.5, 1, 1, ORANGE); } }
+}
+function drawFrontDoor(x, y, flip) {     // a door, just after the kick
+  doorway(x, y); rect(x + 1, y + 1, 34, 40, NAVY); for (const [a, b] of [[6, 6], [15, 12], [27, 5], [22, 20], [30, 31]]) rect(x + a, y + b, 1, 1, BONE); rect(x + 1, y + 41, 34, 24, MOSS);
+  // half of the door still hangs there, splintered where the lock was
+  const edge = k => k < 20 || k > 42 ? 11 : [10, 11, 8, 8, 6, 9, 5, 5, 7, 4, 4, 8, 6, 3, 3, 5, 5, 9, 7, 7, 10, 8, 10][k - 20];
+  for (let k = 0; k < 65; k++) rect(x, y + k, edge(k) + 2, 1, INK);
+  for (let k = 1; k < 64; k++) { const w = edge(k); rect(x + 1, y + k, w, 1, BROWN); for (const a of [4, 8]) if (a < w) rect(x + a, y + k, 0.5, 1, WINE); if (k > 20 && k < 42 && w > edge(k - 1)) rect(x + w, y + k, 1, 1, ORANGE); }
+  rect(x + 1, y + 1, 1, 63, ORANGE); for (const a of [8, 50]) { rect(x + 1, y + a, 11, 3, INK); rect(x + 1, y + a + 1, 10, 1, MIST); }
+  plank(x + 8 + (flip ? 10 : 0), y + 71, 28, flip); plank(x + (flip ? 2 : 34), y + 79, 13, !flip);
 }
 function drawTeaTable(x, y) {
   rect(x - 9, y - 11, 18, 4, INK); rect(x - 8, y - 10, 16, 2, BROWN); rect(x - 8, y - 10, 16, 0.5, ORANGE); for (const a of [-7, 4]) { rect(x + a, y - 7, 3, 7, INK); rect(x + a + 1, y - 7, 1, 6, BROWN); }
@@ -8689,11 +8717,14 @@ function drawScene() {
   else if (S.who === 'pip') drawActor('rogue', 'idle', 112, 146, 0, 0.2);
   if (S.who) {
     drawPlate('frame', 12, 54, 72, 72, framePlate); put(storyImg(S.who), 20, 62);
-    if (S.scrap != null && S.scrap >= 0) { drawMap(mid - 60, 50, S.scrap); if (S.who === 'cogg') put(storyImg('block'), mid + 66, 124); }
+    if (S.scrap != null && S.scrap >= 0) { drawMap(mid - 60, 50, S.scrap, Q.full); if (S.who === 'cogg' && Q.k >= S.say.length - 1) { rect(mid + 68, 146, 26, 3, INK); put(storyImg('block'), mid + 66, 124); } }
   } else {
     const c = +id.split(':')[1];
     if (c === 4) drawAtticWindow(26, 57);
-    else { drawFrontDoor(20, 64); [['knight', 'rogue'], ['mage', 'knight'], ['cleric', 'mage'], ['paladin', 'cleric']][c].forEach((n, k) => drawActor(n, 'idle', 96 + k * 36, 140 + k * 6, 0, k * 0.4)); }
+    else if (c || Q.k > 1) {   // on the first evening the door is still shut while the kettle boils
+      if (c === 1) drawStairs(20, 64); else if (c === 2) drawBoiler(20, 64); else drawFrontDoor(20, 64); if (c === 3) drawFrontDoor(84, 64, true);
+      [['knight', 'rogue'], ['mage', 'knight'], ['cleric', 'mage'], ['paladin', 'cleric']][c].forEach((n, k) => drawActor(n, 'idle', (c === 3 ? 154 : 100) + k * 36, 140 + k * 6, 0, k * 0.4));
+    } else drawShutDoor(20, 64);
     bigText('CHAPTER ' + (c + 1), mid, 76, BONE, 'center', INK);
   }
   ribbon(12, 0, bigW(S.title) + 26, 19); bigText(S.title, 19, 4, GOLD, null, WINE);
