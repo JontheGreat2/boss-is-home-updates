@@ -18,7 +18,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
 <div id="inset"></div>
 <canvas id="game" width="484" height="264"></canvas>
 <script>
-const GAME_V = 9;
+const GAME_V = 10;
 'use strict';
 // ============================================================
 // THE BOSS IS HOME — data tables (balance lives here)
@@ -181,6 +181,7 @@ const CHAPTER_START_LVL = [1, 5, 9, 12, 14];
 // Items. lv[0] = base, lv[1] = first upgrade, ch = level 2 choices (two different effects).
 // Numbers shown on the upgrade cards: [name, unit]
 const STATS = {
+  side:['Side stab',''], bleed:['Bleeding','/s'], toss:['Throws back',' tiles'], gust:['Pushes',' tile'], weaken:['Weakens for','s'], stun:['Stuns for','s'], erupt:['Eruption',''], pitDps:['In the pit','/s'], webDps:['In the web','/s'], chew:['Chewing','/s'], squeeze:['Squeezes','/s'], glue:['Grabs for','s'], spill:['Bad landing',''], slam:['Into a wall',''], boneBurst:['Burst',''], show:['Fireworks',''], ice:['Falling in',''], eels:['In the water',''], ambush:['First bite',' extra'], icicle:['Icicle',''], freeze:['Freezes for','s'], wailDmg:['Wail',''], note:['High note',''], fling:['Throws',' tiles'], winch:['Back up in','s'], refill:['Refills in','s'], snare:['Webs for','s'], dizzy:['Dazes for','s'], armor:['Armour','%'], rubble:['Slows','%'], slick:['Slides',' tiles'],
   hp:['Health',''], atk:['Attack',''], spd:['Speed',''], range:['Reach',' tiles'], split:['Splits into',''],
   slit:['Arrow damage',''], slitEvery:['Shoots every','s'], dmg:['Damage',''], bite:['Bite',''], fall:['Fall damage',''], flare:['Fire damage',''],
   every:['Fires in','s'], rearm:['Resets in','s'], len:['Flame',' tiles'], reach:['Reach',' tiles'], dist:['Shoves',' tiles'], push:['Throws',' tiles'],
@@ -190,119 +191,176 @@ const STATS = {
 const ITEMS = {
   wall:    { name:'Wall', cost:5, block:true, cat:'wall', unlock:0,
              desc:'Bends the route. Never seals it.', joke:'Keeps the draught out. And guests.',
-             lv:[{}, {slit:4, slitEvery:2}], up:[7, 11],
+             lv:[{}, {slit:4, slitEvery:2}], up:[7, 11, 60],
              upName:'Arrow slit', upDesc:'Shoots every hero beside it.',
-             ch:[{id:'cross', name:'Crossfire', desc:'Two bows. Much harder hits.', p:{slit:7}},
-                 {id:'rubble', name:'Rubble', desc:'Heroes beside it walk 30% slower.', p:{rubble:0.3}},
-                 {id:'embers', name:'Fire arrows', desc:'Arrows set heroes burning. Burning heroes light oil and webs.', p:{fireArrow:1}}] },
+             ch:[{id:'cross', name:'Crossfire', desc:'Two bows. Much harder hits.', p:{slit:7},
+                  top:{name:'Gatehouse', desc:'Shoots every hero within 2 tiles, faster.', p:{slit:15, slitR:2, slitEvery:1.4}}},
+                 {id:'rubble', name:'Rubble', desc:'Heroes beside it walk 30% slower.', p:{rubble:0.3},
+                  top:{name:'Rockfall', desc:'Rocks land on heroes beside it. They walk 65% slower.', p:{slit:20, rubble:0.65}}},
+                 {id:'embers', name:'Fire arrows', desc:'Arrows set heroes burning. Burning heroes light oil and webs.', p:{fireArrow:1},
+                  top:{name:'Boiling oil', desc:'Pours fire on the tiles beside it. The floor keeps burning.', p:{slit:27, pour:4}}}] },
   spikes:  { name:'Spikes', cost:17, cat:'spikes', unlock:0,
              desc:'11 dmg when stepped on.', joke:'Pointy. Honest work.',
-             lv:[{dmg:11, rearm:1}, {dmg:16, rearm:0.5}], up:[8, 14], upName:'Longer spikes', upDesc:'Hits harder and resets sooner.',
-             ch:[{id:'barbed', name:'Barbed', desc:'Victims bleed 3 damage a second for 4s.', p:{bleed:3}},
-                 {id:'rusty', name:'Rusty', desc:'Victims hit 30% weaker for 8s.', p:{weaken:8}},
-                 {id:'launcher', name:'Launcher', desc:'Throws the victim back 2 tiles, into whatever is there.', p:{toss:2, rearm:2.5}}] },
+             lv:[{dmg:11, rearm:1}, {dmg:16, rearm:0.5}], up:[8, 14, 95], upName:'Longer spikes', upDesc:'Hits harder and resets sooner.',
+             ch:[{id:'barbed', name:'Barbed', desc:'Victims bleed 3 damage a second for 4s.', p:{bleed:3},
+                  top:{name:'Iron hedge', desc:'Also stabs heroes who step beside it. Wounds bleed far worse.', p:{dmg:32, side:17, bleed:10}}},
+                 {id:'rusty', name:'Rusty', desc:'Victims hit 30% weaker for 8s.', p:{weaken:8},
+                  top:{name:'Doormat', desc:'Hidden under a mat. Never spotted or dodged. Weakens for longer.', p:{dmg:55, mat:1, weaken:15}}},
+                 {id:'launcher', name:'Launcher', desc:'Throws the victim back 2 tiles, into whatever is there.', p:{toss:2, rearm:2.5},
+                  top:{name:'Eviction', desc:'Throws the victim back five tiles, into whatever is there.', p:{dmg:46, toss:5, rearm:1.2}}}] },
   slime:   { name:'Slime', cost:18, cat:'slime', unlock:0, monster:true,
              desc:'24 HP, 5 atk. Splits once.', joke:'Lives under the sink. Hates guests.',
-             lv:[{hp:24, atk:5, spd:1.2, split:2, cd:1.2}, {hp:38, atk:7}], up:[10, 15], upName:'Well fed', upDesc:'Bigger, tougher and stronger.',
-             ch:[{id:'sticky', name:'Sticky', desc:'Hits slow heroes 50%. Has 12 more HP.', p:{sticky:0.5, hp:50}},
-                 {id:'swarm', name:'Swarm', desc:'Splits into three small slimes.', p:{split:3}},
-                 {id:'molten', name:'Molten', desc:'Always on fire. Lights oil, burns heroes, +2 attack.', p:{hot:1}}] },
+             lv:[{hp:24, atk:5, spd:1.2, split:2, cd:1.2}, {hp:38, atk:7}], up:[10, 15, 95], upName:'Well fed', upDesc:'Bigger, tougher and stronger.',
+             ch:[{id:'sticky', name:'Sticky', desc:'Hits slow heroes 50%. Has 12 more HP.', p:{sticky:0.5, hp:50},
+                  top:{name:'Marmalade', desc:'Bitten heroes take 50% more damage from everything for 5s.', p:{hp:140, atk:11, sticky:0.7, sour:0.5}}},
+                 {id:'swarm', name:'Swarm', desc:'Splits into three small slimes.', p:{split:3},
+                  top:{name:'Royal family', desc:'Splits into six. Other monsters near it hit 60% harder.', p:{hp:95, atk:10, split:6, royal:0.6}}},
+                 {id:'molten', name:'Molten', desc:'Always on fire. Lights oil, burns heroes, +2 attack.', p:{hot:1},
+                  top:{name:'Volcano', desc:'Erupts when it dies: 50 damage within 2 tiles, and fire.', p:{hp:100, atk:12, erupt:50}}}] },
   oil:     { name:'Oil', cost:10, cat:'oil', unlock:1,
              desc:'Slows heroes. Flammable.', joke:'Cooking oil. Never cleaned up.',
-             lv:[{slow:0.4, burn:4}, {slow:0.55}], up:[6, 9], upName:'Thick oil', upDesc:'Heroes wade through it slower.',
-             ch:[{id:'pitch', name:'Pitch', desc:'Burns three times as long once lit.', p:{burn:12}},
-                 {id:'slick', name:'Slick', desc:'Heroes slide one tile onward.', p:{slick:1}},
-                 {id:'tar', name:'Grasping tar', desc:'Grabs each hero once and holds them 3.5s.', p:{glue:3.5}}] },
+             lv:[{slow:0.4, burn:4}, {slow:0.55}], up:[6, 9, 70], upName:'Thick oil', upDesc:'Heroes wade through it slower.',
+             ch:[{id:'pitch', name:'Pitch', desc:'Burns three times as long once lit.', p:{burn:12},
+                  top:{name:'Eternal flame', desc:'Once lit it burns all night, three times as hot.', p:{burn:300, heat:3}}},
+                 {id:'slick', name:'Slick', desc:'Heroes slide one tile onward.', p:{slick:1},
+                  top:{name:'Floor polish', desc:'Heroes slide three tiles and land badly: 22 damage.', p:{slick:3, spill:22}}},
+                 {id:'tar', name:'Grasping tar', desc:'Grabs each hero once and holds them 3.5s.', p:{glue:3.5},
+                  top:{name:'The old one', desc:'Something in the tar. Holds longer and squeezes hard.', p:{glue:5, squeeze:9}}}] },
   vent:    { name:'Flame vent', cost:35, block:true, cat:'fire', dir:true, unlock:2,
              desc:'8 fire dmg along 3 tiles every 2s.', joke:'The boiler. Still not fixed.',
-             lv:[{dmg:8, every:2, len:3}, {dmg:12, len:4}], up:[14, 19], upName:'Hotter', upDesc:'A stronger, longer flame.',
-             ch:[{id:'long', name:'Long flame', desc:'Reaches halfway across the room. Fires sooner.', p:{len:7, every:1.6}},
-                 {id:'sear', name:'Sear', desc:'Heroes keep burning after the flame.', p:{sear:1}},
-                 {id:'double', name:'Two-way', desc:'Fires out of the back as well.', p:{back:1}}] },
+             lv:[{dmg:8, every:2, len:3}, {dmg:12, len:4}], up:[14, 19, 115], upName:'Hotter', upDesc:'A stronger, longer flame.',
+             ch:[{id:'long', name:'Long flame', desc:'Reaches halfway across the room. Fires sooner.', p:{len:7, every:1.6},
+                  top:{name:'Gas main', desc:'The flame crosses the whole room.', p:{dmg:38, len:17}}},
+                 {id:'sear', name:'Sear', desc:'Heroes keep burning after the flame.', p:{sear:1},
+                  top:{name:'Blast furnace', desc:'Still sets them on fire. Each blast pushes them away.', p:{dmg:52, gust:1}}},
+                 {id:'double', name:'Two-way', desc:'Fires out of the back as well.', p:{back:1},
+                  top:{name:'Four-way', desc:'Fires in all four directions at once.', p:{dmg:38, len:6, cross:1}}}] },
   pusher:  { name:'Pusher', cost:20, block:true, cat:'push', dir:true, unlock:3,
              desc:'Shoves a hero 2 tiles. 2 damage.', joke:'For guests who linger.',
-             lv:[{dist:2, every:2.5, hit:2}, {dist:3, hit:4}], up:[10, 15], upName:'Strong spring', upDesc:'Shoves harder and further.',
-             ch:[{id:'slam', name:'Slam', desc:'Shoved into a wall: 10 damage and a 1s stun.', p:{slam:10}},
-                 {id:'twin', name:'Long arm', desc:'Also shoves heroes two tiles away. Resets faster.', p:{reach:2, every:1.4, hit:6}},
-                 {id:'hook', name:'Hook', desc:'Grabs heroes 2 or 3 tiles away and drags them in. 12 damage.', p:{hook:1, reach:3, every:2.5, hit:12}}] },
+             lv:[{dist:2, every:2.5, hit:2}, {dist:3, hit:4}], up:[10, 15, 90], upName:'Strong spring', upDesc:'Shoves harder and further.',
+             ch:[{id:'slam', name:'Slam', desc:'Shoved into a wall: 10 damage and a 1s stun.', p:{slam:10},
+                  top:{name:'Battering ram', desc:'Sends them flying. Hitting a wall hurts a lot more.', p:{slam:45, dist:6, hit:16}}},
+                 {id:'twin', name:'Long arm', desc:'Also shoves heroes two tiles away. Resets faster.', p:{reach:2, every:1.4, hit:6},
+                  top:{name:'Arm of the law', desc:'Reaches four tiles and hardly ever rests.', p:{reach:4, every:0.8, hit:28}}},
+                 {id:'hook', name:'Hook', desc:'Grabs heroes 2 or 3 tiles away and drags them in. 12 damage.', p:{hook:1, reach:3, every:2.5, hit:12},
+                  top:{name:'Harpoon', desc:'Drags heroes in from six tiles away.', p:{reach:6, dist:5, every:1.8, hit:36}}}] },
   pit:     { name:'Pit', cost:25, cat:'pit', unlock:4,
              desc:'Holds a hero for 6s.', joke:'Was going to be a pond.',
-             lv:[{hold:6, fall:8, cap:1}, {hold:8, fall:15}], up:[10, 15], upName:'Deeper', upDesc:'A longer drop and a longer climb.',
-             ch:[{id:'spiked', name:'Spiked pit', desc:'4 damage a second while they are stuck.', p:{pitDps:4}},
-                 {id:'wide', name:'Wide pit', desc:'Room for two heroes at once.', p:{cap:2}},
-                 {id:'chute', name:'Trapdoor', desc:'Drops each hero back at the front door, once.', p:{chute:1, hold:3}}] },
+             lv:[{hold:6, fall:8, cap:1}, {hold:8, fall:15}], up:[10, 15, 90], upName:'Deeper', upDesc:'A longer drop and a longer climb.',
+             ch:[{id:'spiked', name:'Spiked pit', desc:'4 damage a second while they are stuck.', p:{pitDps:4},
+                  top:{name:'Bear pit', desc:'There are two bears. 24 damage a second.', p:{pitDps:24, fall:40, cap:2}}},
+                 {id:'wide', name:'Wide pit', desc:'Room for two heroes at once.', p:{cap:2},
+                  top:{name:'Sinkhole', desc:'Room for the whole party. It keeps crumbling on them.', p:{cap:6, hold:10, fall:60, pitDps:8}}},
+                 {id:'chute', name:'Trapdoor', desc:'Drops each hero back at the front door, once.', p:{chute:1, hold:3},
+                  top:{name:'Laundry chute', desc:'Sends each hero back to the front door up to three times.', p:{chute:3, hold:2, fall:62}}}] },
   chest:   { name:'Fake chest', cost:20, cat:'chest', unlock:6,
              desc:'Lures greedy heroes. Bites 15.', joke:'Contains teeth. Says gold.',
-             lv:[{bite:15, distract:3, rearm:8}, {bite:24, distract:4}], up:[10, 15], upName:'More teeth', upDesc:'A harder bite. Victims stay dazed longer.',
-             ch:[{id:'hungry', name:'Hungry', desc:'Hangs on to its victim for 2s.', p:{hold:2}},
-                 {id:'gilded', name:'Gilded', desc:'Lures every hero nearby, not just greedy ones.', p:{gilded:1}},
-                 {id:'firework', name:'Firework', desc:'Bursts into flame. Burns the victim, lights oil and kegs beside it.', p:{burst:1}}] },
+             lv:[{bite:15, distract:3, rearm:8}, {bite:24, distract:4}], up:[10, 15, 85], upName:'More teeth', upDesc:'A harder bite. Victims stay dazed longer.',
+             ch:[{id:'hungry', name:'Hungry', desc:'Hangs on to its victim for 2s.', p:{hold:2},
+                  top:{name:'Mimic', desc:'Chews its victim for 4s. 18 damage a second.', p:{hold:4, chew:18, bite:55, rearm:4}}},
+                 {id:'gilded', name:'Gilded', desc:'Lures every hero nearby, not just greedy ones.', p:{gilded:1},
+                  top:{name:'Royal treasure', desc:'Lures everyone within ten tiles, again and again.', p:{lure:10, bite:76, distract:5, rearm:3}}},
+                 {id:'firework', name:'Firework', desc:'Bursts into flame. Burns the victim, lights oil and kegs beside it.', p:{burst:1},
+                  top:{name:'Grand finale', desc:'A whole show: 40 damage and fire to all within 2 tiles.', p:{show:40, bite:36, rearm:5}}}] },
   skeleton:{ name:'Skeleton', cost:32, cat:'skeleton', unlock:7, monster:true,
              desc:'38 HP, 7 atk. Revives once.', joke:'Former guest. Now staff.',
-             lv:[{hp:38, atk:7, spd:1.0, revive:1, cd:1.1}, {hp:54, atk:9, spd:1.2}], up:[14, 19], upName:'Polished', upDesc:'Tougher, stronger, quicker. Gets a helmet.',
-             ch:[{id:'shield', name:'Shield', desc:'Takes 40% less damage.', p:{armor:0.4}},
-                 {id:'archer', name:'Archer', desc:'Shoots from 3 tiles away.', p:{range:3}},
-                 {id:'brittle', name:'Volatile', desc:'Bursts when it falls for good: 14 damage to heroes nearby.', p:{boneBurst:14}}] },
+             lv:[{hp:38, atk:7, spd:1.0, revive:1, cd:1.1}, {hp:54, atk:9, spd:1.2}], up:[14, 19, 105], upName:'Polished', upDesc:'Tougher, stronger, quicker. Gets a helmet.',
+             ch:[{id:'shield', name:'Shield', desc:'Takes 40% less damage.', p:{armor:0.4},
+                  top:{name:'Black knight', desc:'Takes 65% less damage and hits much harder.', p:{armor:0.65, hp:100, atk:18}}},
+                 {id:'archer', name:'Archer', desc:'Shoots from 3 tiles away.', p:{range:3},
+                  top:{name:'Firing squad', desc:'Three archers, each shooting from 4 tiles away.', p:{range:4, pair:2, atk:11}}},
+                 {id:'brittle', name:'Volatile', desc:'Bursts when it falls for good: 14 damage to heroes nearby.', p:{boneBurst:14},
+                  top:{name:'Bone bomb', desc:'Gets up twice and bursts every time it falls.', p:{boneBurst:38, burstAll:1, revive:2, hp:66}}}] },
   water:   { name:'Water', cost:8, cat:'water', unlock:9,
              desc:'Puts out fire. Conducts shock.', joke:'The cellar floods anyway.',
-             lv:[{}, {wetSlow:0.35}], up:[5, 9], upName:'Deep', upDesc:'Heroes wade through it slower.',
-             ch:[{id:'cold', name:'Cold', desc:'Wet heroes attack half as fast.', p:{chill:0.5}},
-                 {id:'brine', name:'Brine', desc:'Shocks through this water do double damage.', p:{brine:2}},
-                 {id:'eels', name:'Eels', desc:'5 shock damage to anyone who steps in.', p:{eels:5}}] },
+             lv:[{}, {wetSlow:0.35}], up:[5, 9, 65], upName:'Deep', upDesc:'Heroes wade through it slower.',
+             ch:[{id:'cold', name:'Cold', desc:'Wet heroes attack half as fast.', p:{chill:0.5},
+                  top:{name:'Thin ice', desc:'Each hero falls through once: 26 damage, frozen for 3s.', p:{chill:0.5, wetSlow:0.5, ice:26}}},
+                 {id:'brine', name:'Brine', desc:'Shocks through this water do double damage.', p:{brine:2},
+                  top:{name:'Power station', desc:'Hums with current. Shocks through it do four times damage.', p:{brine:4, eels:20}}},
+                 {id:'eels', name:'Eels', desc:'5 shock damage to anyone who steps in.', p:{eels:5},
+                  top:{name:'The big one', desc:'Bites everyone standing in the same water.', p:{eels:34, eelAll:1}}}] },
   coil:    { name:'Shock coil', cost:40, block:true, cat:'shock', unlock:12,
              desc:'10 shock to the nearest hero every 3s.', joke:'Wiring by the previous owner.',
-             lv:[{dmg:10, every:3, range:3}, {dmg:13, every:2.6}], up:[18, 22], upName:'Overclocked', upDesc:'Stronger and faster zaps.',
-             ch:[{id:'arc', name:'Arc', desc:'Jumps to a second hero.', p:{arc:1}},
-                 {id:'stun', name:'Stun', desc:'Freezes the target for 1s.', p:{stun:1}},
-                 {id:'storm', name:'Storm', desc:'Hits every hero in range at once, but slower.', p:{storm:1, every:4.5}}] },
+             lv:[{dmg:10, every:3, range:3}, {dmg:13, every:2.6}], up:[18, 22, 125], upName:'Overclocked', upDesc:'Stronger and faster zaps.',
+             ch:[{id:'arc', name:'Arc', desc:'Jumps to a second hero.', p:{arc:1},
+                  top:{name:'Chain lightning', desc:'Jumps on to every hero within 2.5 tiles of the last.', p:{dmg:25, chain:1}}},
+                 {id:'stun', name:'Stun', desc:'Freezes the target for 1s.', p:{stun:1},
+                  top:{name:'Electromagnet', desc:'Stuns for 2s, then slows heroes 50%.', p:{dmg:38, range:4, stun:2, mag:0.5}}},
+                 {id:'storm', name:'Storm', desc:'Hits every hero in range at once, but slower.', p:{storm:1, every:4.5},
+                  top:{name:'Thunderstorm', desc:'Strikes faster and further. After 5s of rest, triple damage.', p:{dmg:21, every:2.8, range:4, store:3}}}] },
   bat:     { name:'Bat', cost:22, cat:'bat', unlock:14, monster:true,
              desc:'16 HP, 5 atk. Fast. Hunts the back row.', joke:'Lives in the attic. Rent free.',
-             lv:[{hp:16, atk:5, spd:2.6, fly:1, cd:0.8}, {hp:26, atk:6}], up:[10, 15], upName:'Tough bat', upDesc:'Tougher, with a harder bite.',
-             ch:[{id:'pair', name:'Pair', desc:'Comes with a friend.', p:{pair:1}},
-                 {id:'screech', name:'Screech', desc:'Bites daze heroes 2.5s. They miss traps.', p:{screech:2.5, atk:8}},
-                 {id:'vampire', name:'Vampire', desc:'Each bite heals it 7 and you 1. Up to 15 for you a night.', p:{vampire:1}}] },
+             lv:[{hp:16, atk:5, spd:2.6, fly:1, cd:0.8}, {hp:26, atk:6}], up:[10, 15, 90], upName:'Tough bat', upDesc:'Tougher, with a harder bite.',
+             ch:[{id:'pair', name:'Pair', desc:'Comes with a friend.', p:{pair:1},
+                  top:{name:'The colony', desc:'Six bats instead of two.', p:{pair:5, atk:8}}},
+                 {id:'screech', name:'Screech', desc:'Bites daze heroes 2.5s. They miss traps.', p:{screech:2.5, atk:8},
+                  top:{name:'Soprano', desc:'Her high note hurts and dazes everyone within 2.5 tiles.', p:{hp:75, atk:14, screech:4, note:9}}},
+                 {id:'vampire', name:'Vampire', desc:'Each bite heals it 7 and you 1. Up to 15 for you a night.', p:{vampire:1},
+                  top:{name:'The Count', desc:'Each bite heals it 20 and you 2. Up to 30 for you a night.', p:{vampire:2, sip:20, sipMax:30, hp:85, atk:17}}}] },
   web:     { name:'Cobweb', cost:10, cat:'web', unlock:5,
              desc:'Holds a hero 2s. Fire burns it at once.', joke:'Nobody has dusted since 1340.',
-             lv:[{hold:2, rearm:4, flare:8}, {hold:3, flare:14}], up:[6, 9], upName:'Thick web', upDesc:'Holds longer and burns hotter.',
-             ch:[{id:'dry', name:'Dry silk', desc:'Goes up in a much bigger flame.', p:{flare:26}},
-                 {id:'quick', name:'Quick weave', desc:'Catches the next hero at once, and holds for 4s.', p:{rearm:0.5, hold:4}},
-                 {id:'spider', name:'Spider', desc:'A spider bites whoever is stuck: 5 damage a second.', p:{webDps:5}}] },
+             lv:[{hold:2, rearm:4, flare:8}, {hold:3, flare:14}], up:[6, 9, 70], upName:'Thick web', upDesc:'Holds longer and burns hotter.',
+             ch:[{id:'dry', name:'Dry silk', desc:'Goes up in a much bigger flame.', p:{flare:26},
+                  top:{name:'Tinderbox', desc:'Lights itself, burns all within one tile, then grows back.', p:{flare:62, flareR:1, hold:3, strike:0.8, regrow:6}}},
+                 {id:'quick', name:'Quick weave', desc:'Catches the next hero at once, and holds for 4s.', p:{rearm:0.5, hold:4},
+                  top:{name:'Dust sheet', desc:'Holds everybody for 7s. It is dusty: 9 damage a second.', p:{rearm:0, hold:7, webDps:9, wrap:0.25}}},
+                 {id:'spider', name:'Spider', desc:'A spider bites whoever is stuck: 5 damage a second.', p:{webDps:5},
+                  top:{name:'Broodmother', desc:'Her children bite whoever is stuck: 28 damage a second.', p:{webDps:28, hold:4.5}}}] },
   keg:     { name:'Powder keg', cost:18, block:true, cat:'blast', unlock:10,
              desc:'Fire or a burning hero sets it off: 36 dmg.', joke:'Labelled flour. It is not flour.',
-             lv:[{dmg:36, r:1, fuse:0.3, push:1}, {dmg:50, push:2}], up:[10, 15], upName:'Fuller keg', upDesc:'A bigger bang that throws heroes further.',
-             ch:[{id:'big', name:'Big bang', desc:'The blast covers a much wider area.', p:{r:2}},
-                 {id:'nails', name:'Nails', desc:'Victims bleed 3 damage a second for 4s.', p:{bleed:3}},
-                 {id:'trip', name:'Tripwire', desc:'Goes off when a hero walks past. Smaller bang.', p:{trip:1, dmg:34}}] },
+             lv:[{dmg:36, r:1, fuse:0.3, push:1}, {dmg:50, push:2}], up:[10, 15, 95], upName:'Fuller keg', upDesc:'A bigger bang that throws heroes further.',
+             ch:[{id:'big', name:'Big bang', desc:'The blast covers a much wider area.', p:{r:2},
+                  top:{name:'Powder room', desc:'Takes most of the room with it.', p:{dmg:115, r:3, push:3}}},
+                 {id:'nails', name:'Nails', desc:'Victims bleed 3 damage a second for 4s.', p:{bleed:3},
+                  top:{name:'Cutlery drawer', desc:'Everything sharp in the house. Bleeds 14 a second.', p:{dmg:95, bleed:14}}},
+                 {id:'trip', name:'Tripwire', desc:'Goes off when a hero walks past. Smaller bang.', p:{trip:1, dmg:34},
+                  top:{name:'Second helping', desc:'Goes off when a hero passes. Refills itself after 5s.', p:{dmg:100, refill:5}}}] },
   spider:  { name:'Spider', cost:28, cat:'spider', unlock:16, monster:true,
              desc:'26 HP. Spits poison from 2 tiles away.', joke:'Eight legs. Wipes none of them.',
-             lv:[{hp:26, atk:3, spd:1.4, range:2.2, cd:1.4, venom:2}, {hp:38, atk:5, venom:3}], up:[12, 17], upName:'Fat spider', upDesc:'Tougher, with stronger poison.',
-             ch:[{id:'widow', name:'Widow', desc:'Its poison is twice as strong.', p:{venom:6}},
-                 {id:'spinner', name:'Spinner', desc:'Its first bite webs each hero in place for 2s.', p:{snare:2}},
-                 {id:'leaper', name:'Leaper', desc:'Runs fast. Its first bite on each hero does 12 extra.', p:{spd:2.6, ambush:12}}] },
+             lv:[{hp:26, atk:3, spd:1.4, range:2.2, cd:1.4, venom:2}, {hp:38, atk:5, venom:3}], up:[12, 17, 105], upName:'Fat spider', upDesc:'Tougher, with stronger poison.',
+             ch:[{id:'widow', name:'Widow', desc:'Its poison is twice as strong.', p:{venom:6},
+                  top:{name:'The dowager', desc:'One bite is usually enough.', p:{hp:80, atk:9, venom:16}}},
+                 {id:'spinner', name:'Spinner', desc:'Its first bite webs each hero in place for 2s.', p:{snare:2},
+                  top:{name:'Weaver queen', desc:'Every bite webs the hero in place, not just the first.', p:{hp:85, atk:12, snare:2, snareAll:1}}},
+                 {id:'leaper', name:'Leaper', desc:'Runs fast. Its first bite on each hero does 12 extra.', p:{spd:2.6, ambush:12},
+                  top:{name:'The hunter', desc:'Faster still. Its first bite on each hero does 45 extra.', p:{hp:75, atk:13, spd:3.4, ambush:45}}}] },
   icebox:  { name:'Icebox', cost:35, block:true, cat:'cold', dir:true, unlock:18,
              desc:'Cold breath along 3 tiles. Freezes wet heroes solid.', joke:'The door never closed properly.',
-             lv:[{dmg:6, every:3, len:3, chillT:3}, {dmg:10, len:4}], up:[14, 19], upName:'Colder', upDesc:'A stronger, longer breath.',
-             ch:[{id:'deep', name:'Deep freeze', desc:'Freezes heroes for 2s even when they are dry.', p:{freeze:2}},
-                 {id:'icicle', name:'Icicle', desc:'Also hurls an icicle: 14 damage to the first hero.', p:{icicle:14}},
-                 {id:'blizzard', name:'Blizzard', desc:'The cold spreads one tile to each side.', p:{wide:1}}] },
+             lv:[{dmg:6, every:3, len:3, chillT:3}, {dmg:10, len:4}], up:[14, 19, 120], upName:'Colder', upDesc:'A stronger, longer breath.',
+             ch:[{id:'deep', name:'Deep freeze', desc:'Freezes heroes for 2s even when they are dry.', p:{freeze:2},
+                  top:{name:'Ice age', desc:'Freezes heroes for 3.5s, wet or dry, from further away.', p:{dmg:26, len:7, freeze:3.5}}},
+                 {id:'icicle', name:'Icicle', desc:'Also hurls an icicle: 14 damage to the first hero.', p:{icicle:14},
+                  top:{name:'Icicle storm', desc:'Hurls an icicle at every hero in the cold.', p:{dmg:18, len:6, icicle:30, icicleAll:1}}},
+                 {id:'blizzard', name:'Blizzard', desc:'The cold spreads one tile to each side.', p:{wide:1},
+                  top:{name:'Avalanche', desc:'Covers five lanes and reaches much further.', p:{dmg:30, len:8, wide:2}}}] },
   spores:  { name:'Spores', cost:25, cat:'poison', unlock:20,
              desc:'Poisons heroes on and beside it. Fire sets it off.', joke:'It was damp. Things grew.',
-             lv:[{dmg:3, poison:3, poisonT:4, rearm:4, puff:1, flare:12}, {poison:4, poisonT:5}], up:[10, 15], upName:'Ripe', upDesc:'Stronger poison that lasts longer.',
-             ch:[{id:'haze', name:'Haze', desc:'The cloud hangs for 5s and poisons whoever walks in.', p:{haze:5}},
-                 {id:'dizzy', name:'Dizzy', desc:'Dazes heroes for 3s. Dazed heroes miss traps.', p:{dizzy:3, poison:5}},
-                 {id:'puffball', name:'Puffball', desc:'The cloud reaches two tiles.', p:{puff:2}}] },
+             lv:[{dmg:3, poison:3, poisonT:4, rearm:4, puff:1, flare:12}, {poison:4, poisonT:5}], up:[10, 15, 95], upName:'Ripe', upDesc:'Stronger poison that lasts longer.',
+             ch:[{id:'haze', name:'Haze', desc:'The cloud hangs for 5s and poisons whoever walks in.', p:{haze:5},
+                  top:{name:'Rising damp', desc:'Once it starts, the cloud never leaves.', p:{haze:300, poison:11, dmg:10}}},
+                 {id:'dizzy', name:'Dizzy', desc:'Dazes heroes for 3s. Dazed heroes miss traps.', p:{dizzy:3, poison:5},
+                  top:{name:'Odd mushrooms', desc:'Dazes for 6s. Heroes also hit 30% weaker for 10s.', p:{dizzy:6, daft:10, poison:14, dmg:12}}},
+                 {id:'puffball', name:'Puffball', desc:'The cloud reaches two tiles.', p:{puff:2},
+                  top:{name:'Giant puffball', desc:'The cloud reaches four tiles, and burns well.', p:{puff:4, poison:9, flare:60, dmg:10}}}] },
   lamp:    { name:'Chandelier', cost:35, cat:'drop', unlock:22,
              desc:'Falls once a night: 30, half beside it. Lights oil.', joke:'The chain was always decorative.',
-             lv:[{dmg:30, r:1}, {dmg:42}], up:[14, 19], upName:'Heavy', upDesc:'More brass. Hits harder.',
-             ch:[{id:'crystal', name:'Crystal', desc:'Shards make victims bleed 3 a second for 4s.', p:{bleed:3}},
-                 {id:'oil', name:'Oil lamps', desc:'Sets everyone it hits on fire.', p:{lampFire:1}},
-                 {id:'winch', name:'Winch', desc:'Hauls itself back up after 7s.', p:{winch:7}}] },
+             lv:[{dmg:30, r:1}, {dmg:42}], up:[14, 19, 115], upName:'Heavy', upDesc:'More brass. Hits harder.',
+             ch:[{id:'crystal', name:'Crystal', desc:'Shards make victims bleed 3 a second for 4s.', p:{bleed:3},
+                  top:{name:'Crystal palace', desc:'Full damage to all within two tiles. They bleed badly.', p:{dmg:80, r:2, full:1, bleed:10}}},
+                 {id:'oil', name:'Oil lamps', desc:'Sets everyone it hits on fire.', p:{lampFire:1},
+                  top:{name:'House fire', desc:'The floor around it burns for 8s after it lands.', p:{dmg:80, pour:8}}},
+                 {id:'winch', name:'Winch', desc:'Hauls itself back up after 7s.', p:{winch:7},
+                  top:{name:'Express lift', desc:'Back up in 2.5s, and heavier.', p:{dmg:92, winch:2.5}}}] },
   ghost:   { name:'Ghost', cost:28, cat:'ghost', unlock:24, monster:true,
              desc:'26 HP. Walks through walls. Takes half damage.', joke:'The previous owner. Still complaining.',
-             lv:[{hp:26, atk:5, spd:1.4, fly:1, cd:1.2, armor:0.5, scare:0.3}, {hp:38, atk:7}], up:[14, 19], upName:'Louder', upDesc:'Tougher, with a colder touch.',
-             ch:[{id:'polter', name:'Poltergeist', desc:'Each hit throws the hero back two tiles.', p:{fling:2}},
-                 {id:'banshee', name:'Banshee', desc:'Its wail hurts and weakens every hero within 2 tiles.', p:{wail:4, wailDmg:2}},
-                 {id:'restless', name:'Restless', desc:'Comes back once, 5s after it falls.', p:{haunt:1}}] },
+             lv:[{hp:26, atk:5, spd:1.4, fly:1, cd:1.2, armor:0.5, scare:0.3}, {hp:38, atk:7}], up:[14, 19, 105], upName:'Louder', upDesc:'Tougher, with a colder touch.',
+             ch:[{id:'polter', name:'Poltergeist', desc:'Each hit throws the hero back two tiles.', p:{fling:2},
+                  top:{name:'House clearance', desc:'Each hit throws the hero back five tiles.', p:{hp:75, atk:18, fling:5}}},
+                 {id:'banshee', name:'Banshee', desc:'Its wail hurts and weakens every hero within 2 tiles.', p:{wail:4, wailDmg:2},
+                  top:{name:'Wailing choir', desc:'The wail reaches 3.5 tiles and hurts far more.', p:{hp:75, atk:12, wail:8, wailDmg:12, wailR:3.5}}},
+                 {id:'restless', name:'Restless', desc:'Comes back once, 5s after it falls.', p:{haunt:1},
+                  top:{name:'Permanent tenant', desc:'Comes back up to four times, 3s after each fall.', p:{hp:58, atk:15, haunt:4, hauntT:3}}}] },
 };
 const ITEM_ORDER = ['wall','spikes','slime','oil','vent','pusher','pit','web','chest','skeleton','water','keg','coil','bat','spider','icebox','spores','lamp','ghost'];
 
@@ -2735,8 +2793,14 @@ function wounded(name, clip, i, stage) {
 const FRAMES = {};
 function unitImg(name, clip, i, flip, look, stage) {   // look: '' | 'white' | 'hot' | 'dim' | an upgrade, see lookOf
   const k = name + clip + i + (flip ? 'f' : '') + (look || '') + (stage || 0); if (FRAMES[k]) return FRAMES[k];
+  if (topOf(look) && !TOPS[name]) return unitImg(name, clip, i, flip, look[0], stage);   // the small ones it splits into
   let c;
   if (flip) { const a = unitImg(name, clip, i, 0, look, stage); c = flipC(a); c.ox = a.width - a.ox - 72; c.oy = a.oy; }
+  else if (topOf(look) && TOPS[name]) {
+    const a = unitImg(name, clip, i, 0, topBase(name, look), stage); c = mkCanvas(a.width, a.height); const x = c.getContext('2d'); x.drawImage(a, 0, 0); c.ox = a.ox; c.oy = a.oy;
+    if (name === 'slime') { const [t, m] = bodyTop(ART.units[name][clip].frames[i]); TOPS[name][topOf(look)](pen(x, 20, 22), x, i, t, m, +look[0]); }
+    else { const sh = (ART.units[name][clip].shift || [])[i] || [0, 0], e = name === 'bat' ? (clip === 'attack' ? [-2, 0, 1, 9, 5, -3] : [0, -2, -2, 5, 2, -4, -2, -1])[i] || 0 : 0; TOPS[name][topOf(look)](pen(x, 20 + sh[0], 22 + sh[1] + e), x, i, clip); }
+  }
   else { const L = LOOK[name === 'slimelet' ? 'slime' : name], U = L && look && L[look]; c = paint(stage && WOUNDS[name] ? wounded(name, clip, i, stage) : ART.units[name][clip].frames[i], null, look === 'white' ? WHITED : look === 'hot' ? HOTTED : look === 'dim' ? DIMMED : look === 'ice' ? ICED : U && U.c ? swap(U.c) : null); c.ox = 20; c.oy = 22;
     if (U && U.d && name !== 'slimelet') { const sh = (ART.units[name][clip].shift || [])[i] || [0, 0]; U.d(pen(c.getContext('2d'), 20 + sh[0], 22 + sh[1]), clip, i); } }
   return (FRAMES[k] = c);
@@ -2926,8 +2990,106 @@ function wave(q, i, c) { for (const [x, y] of [[8, 13], [26, 20], [12, 30], [30,
 function under(x, f) { x.globalCompositeOperation = 'destination-over'; f(); x.globalCompositeOperation = 'source-over'; }
 const pen = (x, dx, dy) => (a, b, w, h, c) => { x.fillStyle = PAL[c]; x.fillRect(a + (dx || 0), b + (dy || 0), w, h); };
 // a trap frame with its upgrade: v is '' or a key of LOOK[name]
+// The last upgrade of each path: one of a kind, drawn on top of the final it grew from.
+// q draws in the same coordinates as LOOK; t is the top of a monster's body in this frame, m its middle.
+const LEMON = ['.......11111.......', '....111OOOOO111....', '...11OOOBBBOOO11...', '..11OBBGGBGGBBO11..', '.11OBGGGGBGGGGBO11.', '.1OBBGGGGBGGGGBBO1.', '11OBBBBGGBGGBBBBO11', '1OOBGGBBBBBBBGGBOO1', '1OOGGGGGBBBGGGGGOO1', '1OOBGGBBBBBBBGGBOO1', '11OBBBBGGBGGBBBBO11', '.1OBBGGGGBGGGGBBO1.', '.11OBGGGGBGGGGBO11.', '..11OBBGGBGGBBO11..', '...11OOOBBBOOO11...', '....111OOOOO111....', '.......11111.......'];
+const BOOT = ['....11111111111........', '...1GGGGGGGGGGG1.......', '...1OOOOOOOOOOO1.......', '...1WWWWWWWWWWW1.......', '....1OBBBBBBBB1........', '....1OBBWWWWBB1........', '....1OBBBBBBBW1........', '....1OBBWWWWBW1........', '....1OBBBBBBBW1........', '....1OBBWWWWBB11.......', '....1OBBBBBBBBOO111....', '...1OBBBBWWWBBBBOOO11..', '...1OBBBBBBBBBBBBBBOO1.', '...1OBBBBBBBBBBBBBBBBO1', '...1BBBBBBWWBBBBBBBBBB1', '...1WWWWWWWWWWWWWWWWWW1', '...11111111111111111111', '...1SSSSSSSSSSSSSSSSS1.', '...1111111111111111111.'];
+const TOPS = {
+  spikes: {
+    0: (q, x, i) => {      // a long spike out of each side, reaching past the tile (drawn on a bigger canvas)
+      const o = i >= 1 && i <= 3 ? 0 : 3;
+      for (const c of [14, 34]) for (let k = o; k < 14; k++) {
+        const w = 1 + (k >> 2), y = k - 8, z = 55 - k, col = k - o < 4 ? RED : k > 11 ? WINE : MIST;
+        q(c - w - 1, y, w * 2 + 2, 1, INK); q(c - w, y, w * 2, 1, col); if (k - o >= 4 && k < 12) q(c - w, y, w, 1, BONE);
+        q(c - w - 1, z, w * 2 + 2, 1, INK); q(c - w, z, w * 2, 1, col); if (k - o >= 4 && k < 12) q(c - w, z, w, 1, BONE);
+        q(y, c - w - 1, 1, w * 2 + 2, INK); q(y, c - w, 1, w * 2, col); if (k - o >= 4 && k < 12) q(y, c - w, 1, w, BONE);
+        q(z, c - w - 1, 1, w * 2 + 2, INK); q(z, c - w, 1, w * 2, col); if (k - o >= 4 && k < 12) q(z, c - w, 1, w, BONE);
+      }
+    },
+    1: (q, x, i, t, m, f) => {      // a doormat over the plate; it is flung aside while they jab. Trim and tips follow the final
+      const trim = [RED, ORANGE, BLUE][f], tip = f === 1 ? ORANGE : BONE, side = f === 1 ? BROWN : MIST;
+      if (i >= 1 && i <= 3) { q(3, 37, 42, 10, INK); q(4, 38, 40, 8, BROWN); q(4, 38, 40, 2, trim); q(4, 44, 40, 2, WINE); for (let k = 0; k < 4; k++) q(9 + k * 9, 41, 5, 1, GOLD); return; }
+      for (let k = 0; k < 10; k++) { q(5 + k * 4, 7, 2, 3, trim); q(5 + k * 4, 39, 2, 3, trim); }
+      q(3, 9, 42, 31, INK); q(4, 10, 40, 29, BROWN); q(4, 38, 40, 1, WINE); q(6, 12, 36, 2, trim); q(6, 35, 36, 2, trim); q(6, 12, 2, 25, trim); q(40, 12, 2, 25, trim);
+      ['1.1.1.1', '1.1...1', '111.1.1', '1.1.1..', '1.1.1.1'].forEach((r, y) => { for (let k = 0; k < r.length; k++) if (r[k] === '1') q(14 + k * 3, 17 + y * 3, 3, 3, GOLD); });   // Hi!
+      for (const [a, b] of [[35, 13], [9, 28], [36, 28]]) { q(a - 1, b + 2, 6, 6, INK); q(a, b, 4, 3, INK); q(a + 1, b, 2, 3, tip); q(a, b + 3, 4, 4, tip); q(a + 3, b + 3, 1, 4, side); if (!f) q(a, b + 4, 2, 2, RED); }   // tips come through
+    },
+    2: (q, x, i) => {      // a big boot on a spring, for showing people out; it kicks up as the spikes jab
+      const up = i >= 1 && i <= 3 ? 3 : 0, C = { 1: INK, G: GOLD, O: ORANGE, B: BROWN, W: WINE, N: NIGHT, S: MIST };
+      q(13, 36, 22, 11, INK); for (let k = 0; k < 4 + (up ? 2 : 0); k++) { q(15, 45 - k * 2, 18, 1, k & 1 ? MIST : BONE); q(14 + (k & 1) * 19, 44 - k * 2, 1, 2, DUSK); } if (up) { q(13, 32, 1, 5, INK); q(34, 32, 1, 5, INK); }
+      BOOT.forEach((r, y) => { for (let k = 0; k < r.length; k++) if (C[r[k]] != null) q(1 + k * 2, y * 2 - up + 3, 2, 2, C[r[k]]); });
+      for (let y = 0; y < 4; y++) q(17, 14 + y * 4 - up, 8, 1, BONE);      // laces
+    },
+  },
+  vent: {
+    0: (q) => {      // a red gas bottle strapped along the top, with its valve and hose
+      q(4, 1, 31, 13, INK); q(5, 2, 28, 11, RED); q(5, 3, 28, 2, ORANGE); q(5, 10, 28, 3, WINE); q(3, 3, 2, 9, INK); q(4, 4, 1, 7, WINE);
+      for (const a of [10, 25]) { q(a, 1, 4, 13, INK); q(a + 1, 1, 2, 13, MIST); }
+      q(16, 5, 7, 5, GOLD); q(19, 5, 1, 3, INK); q(18, 7, 3, 2, INK); q(17, 8, 1, 1, INK); q(21, 8, 1, 1, INK);
+      q(33, 4, 6, 7, INK); q(34, 5, 4, 5, GOLD); q(35, 1, 3, 4, INK); q(36, 2, 1, 3, BONE); q(36, 9, 5, 7, INK); q(37, 9, 3, 6, SLATE); q(37, 9, 1, 6, MIST); q(10, 14, 4, 1, INK); q(25, 14, 4, 1, INK);
+    },
+    1: (q, x, i) => {      // hearth bellows: two boards with handles, thick canvas folds, a brass nozzle; they close when it blows
+      const shut = i >= 3 && i <= 5, cy = 36, H = k => Math.round((shut ? 6 : 11) - k * (shut ? 0.12 : 0.38));
+      for (let k = 0; k < 22; k++) { const h = H(k), c = k % 6; q(10 + k, cy - h - 1, 1, h * 2 + 2, INK); q(10 + k, cy - h, 1, h * 2, c === 5 ? INK : c === 0 ? BONE : c < 3 ? MIST : DUSK); q(10 + k, cy - h, 1, 3, k < 21 ? BROWN : INK); q(10 + k, cy - h, 1, 1, ORANGE); q(10 + k, cy + h - 3, 1, 3, BROWN); }
+      const h = H(0); q(9, cy - h + 2, 1, h * 2 - 4, INK); for (const y of [cy - h - 1, cy + h - 4]) { q(0, y, 11, 5, INK); q(1, y + 1, 10, 3, BROWN); q(1, y + 1, 10, 1, ORANGE); q(1, y + 1, 2, 3, GOLD); }
+      q(31, cy - 5, 5, 10, INK); q(32, cy - 4, 3, 8, WINE); q(35, cy - 3, 8, 6, INK); q(35, cy - 2, 7, 2, GOLD); q(35, cy, 7, 2, ORANGE); q(41, cy - 4, 3, 8, INK); q(42, cy - 3, 1, 6, BONE);
+    },
+    2: (q, x, i) => {      // two more nozzles, so all four sides burn
+      const lit = i >= 3 && i <= 5;
+      for (let k = 0; k < 11; k++) { const w = 4 + k; q(24 - w - 1, 5 + k, w * 2 + 2, 1, INK); q(24 - w, 5 + k, w * 2, 1, k % 4 === 3 ? MIST : k > 5 ? SLATE : DUSK); q(24 - w - 1, 42 - k, w * 2 + 2, 1, INK); q(24 - w, 42 - k, w * 2, 1, k % 4 === 3 ? MIST : k > 5 ? SLATE : DUSK); }
+      for (const y of [0, 41]) { q(20, y, 8, 7, INK); q(21, y + 1, 6, 5, ORANGE); q(22, y + 1, 4, 5, GOLD); q(23, y + 2, 2, 3, BONE); if (lit) { q(19, y + 1, 10, 5, GOLD); q(21, y + 1, 6, 5, BONE); } }
+      q(17, 17, 14, 14, INK); q(18, 18, 12, 12, WINE); q(18, 18, 12, 2, RED); q(21, 21, 6, 6, lit ? BONE : GOLD); q(21, 25, 6, 2, lit ? GOLD : ORANGE);
+    },
+  },
+  coil: {
+    0: (q, x, i) => {      // a warning sign, for legal reasons
+      for (let k = 0; k < 19; k++) { const w = Math.floor(k * 0.75) + 2; q(24 - w - 1, 18 + k, w * 2 + 2, 1, INK); q(24 - w, 18 + k, w * 2, 1, k > 16 ? ORANGE : GOLD); } q(8, 37, 32, 1, INK);
+      q(24, 22, 3, 3, INK); q(22, 25, 4, 3, INK); q(21, 28, 7, 2, INK); q(23, 30, 4, 2, INK); q(22, 32, 2, 2, INK);
+      if (i >= 3) for (const [a, b] of [[7, 20], [10, 18], [13, 20], [33, 20], [36, 18], [39, 20]]) q(a, b, 3, 2, BONE);
+    },
+    1: (q0) => {      // a horseshoe magnet hung on the front
+      const q = (a, b, w, h, c) => q0(a, b - 8, w, h, c);
+      q(12, 25, 24, 22, INK); q(15, 24, 18, 1, INK); q(14, 25, 20, 2, INK); q(13, 29, 7, 17, RED); q(28, 29, 7, 17, RED); q(15, 26, 18, 7, RED); q(15, 26, 18, 2, ORANGE); q(13, 28, 2, 11, ORANGE); q(33, 28, 2, 11, WINE); q(18, 33, 2, 6, WINE);
+      q(20, 33, 8, 1, INK); q(19, 33, 1, 15, INK); q(28, 33, 1, 15, INK); q(13, 39, 7, 8, BONE); q(28, 39, 7, 8, BONE); q(18, 39, 2, 8, MIST); q(33, 39, 2, 8, MIST); q(12, 47, 24, 1, INK);
+    },
+    2: (q0, x, i) => {      // a fat battery wired to the foot, clear of the level marks
+      const q = (a, b, w, h, c) => q0(a - 4, b - 7, w, h, c);
+      q(12, 31, 25, 17, INK); q(13, 34, 23, 13, MOSS); q(13, 34, 23, 2, GREEN); q(13, 34, 2, 13, GREEN); q(13, 44, 23, 3, SLATE); q(16, 31, 5, 3, MIST); q(28, 31, 5, 3, GOLD);
+      q(16, 39, 5, 2, BONE); q(28, 39, 5, 2, GOLD); q(28, 39, 6, 2, GOLD); q(30, 37, 2, 6, GOLD); q(22, 36, 5, 8, INK); if (i < 3) for (let k = 0; k <= i; k++) q(23, 41 - k * 2, 3, 1, GOLD); else q(23, 37, 3, 6, BONE);
+    },
+  },
+  slime: {
+    0: (q, x, i, t, m) => {      // a slice of lemon stuck in its head, dripping
+      const y = Math.max(-21, t - 11), l = m - 9, C = { 1: INK, G: GOLD, O: ORANGE, B: BONE };
+      for (const [a, h] of [[3, 6], [14, 8]]) { q(l + a, y + 13, 3, h + 1, INK); q(l + a + 1, y + 13, 1, h, GOLD); }
+      LEMON.forEach((r, j) => { for (let k = 0; k < r.length; k++) if (C[r[k]] != null) q(l + k, y + j, 1, 1, C[r[k]]); });
+    },
+    1: (q, x, i, t, m) => {      // a crown, a little too big
+      const y = Math.max(-19, t - 7), l = m - 11; q(l - 1, y + 5, 24, 9, INK); q(l, y + 6, 22, 7, GOLD); q(l, y + 11, 22, 2, ORANGE);
+      for (const a of [0, 9, 18]) { q(l + a - 1, y - 2, 6, 9, INK); q(l + a, y + 1, 4, 6, GOLD); q(l + a + 1, y - 1, 2, 2, BONE); }
+      for (const a of [5, 14]) { q(l + a - 1, y + 3, 5, 4, INK); q(l + a, y + 4, 3, 3, GOLD); }
+      q(l + 9, y + 8, 4, 3, RED); q(l + 9, y + 8, 2, 1, BONE); q(l + 3, y + 8, 2, 2, BLUE); q(l + 17, y + 8, 2, 2, BLUE);
+    },
+    2: (q, x, i, t, m) => {      // a little crater, never quite asleep
+      const y = t - 6; for (let k = 0; k < 10; k++) { const w = 7 + Math.floor(k * 0.35); q(m - w - 1, y + k, w * 2 + 2, 1, INK); q(m - w, y + k, w * 2, 1, WINE); q(m - w, y + k, 3, 1, BROWN); } q(m - 9, y + 10, 18, 1, INK);
+      q(m - 8, y - 1, 16, 1, INK); q(m - 6, y, 12, 2, ORANGE); q(m - 4, y, 8, 1, GOLD); q(m - 3, y + 2, 2, 7, ORANGE); q(m + 1, y + 2, 3, 5, RED); q(m + 1, y + 2, 1, 5, ORANGE);
+      const j = i % 3; for (const [a, b, z] of [[-5, 4, 3], [2, 6, 4], [-1, 9, 3]]) { const yy = Math.max(-21, y - b - ((j + a + 6) % 3)); q(m + a - 1, yy - 1, z + 2, z + 2, INK); q(m + a, yy, z, z, z > 3 ? GOLD : ORANGE); }
+    },
+  },
+};
+function hedgeTips(open) {      // the hedge's long spikes alone, to go over its border
+  const k = 'hedge' + open; if (FRAMES[k]) return FRAMES[k]; const c = mkCanvas(64, 64), x = c.getContext('2d'); TOPS.spikes[0](pen(x, 8, 8), x, open ? 2 : 0); c.ox = c.oy = 8; return (FRAMES[k] = c);
+}
+const topOf = v => v && v[1] === 'm' ? v[0] : '';
+function bodyTop([w, s]) { for (let y = 0; y < s.length / w; y++) { let a = -1, b = -1; for (let x = 0; x < w; x++) if (s[y * w + x] !== '.') { if (a < 0) a = x; b = x; } if (b - a >= 12) return [y - 22, Math.round((a + b) / 2) - 20]; } return [40, 36]; }   // first broad row of a monster, and its middle
 function trapLook(name, i, dir, v) {
-  const clip = ART.clips[name];
+  const clip = ART.clips[name], ex = topOf(v), top = ex && TOPS[name.startsWith('icebox') ? 'icebox' : name];
+  if (top) {
+    const k = 'top' + name + i + v + (dir || 0); if (FRAMES[k]) return FRAMES[k];
+    if (dir) { const a = trapLook(name, i, dir - 1, v), n = a.width, c = mkCanvas(n, n), x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.translate(n, 0); x.rotate(Math.PI / 2); x.drawImage(a, 0, 0); c.ox = c.oy = 0; return (FRAMES[k] = c); }
+    const a = trapLook(name, i, 0, topBase(name, v)), g = name === 'spikes' && ex === '0' ? 8 : 0, c = mkCanvas(a.width + g * 2, a.height + g * 2), x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(a, g, g); c.ox = (a.ox || 0) + g; c.oy = (a.oy || 0) + g; top[ex](pen(x, g, g), x, i, name === 'pusher' ? edgeOf(clip.frames[i]) : name.startsWith('icebox') ? ICEBOX[name] : 0, 0, +v[0]);
+    return (FRAMES[k] = c);
+  }
   if (!v || !LOOK[name] || !LOOK[name][v]) return clip ? trapImg(name, i, dir) : SI[name];
   const k = 'look' + name + i + v + (dir || 0); if (FRAMES[k]) return FRAMES[k];
   const L = LOOK[name][v], src = clip ? clip.frames[L.calm ? 0 : i] : ART.trap[name];
@@ -2937,6 +3099,315 @@ function trapLook(name, i, dir, v) {
   return (FRAMES[k] = c);
 }
 function edgeOf([w, s]) { for (let x = w - 1; x > 0; x--) for (let y = 0; y < s.length / w; y++) if (s[y * w + x] !== '.') return x; return 0; }   // rightmost drawn column
+
+// ============================================================
+// The rest of the last upgrades, drawn on top of the final they grew from (see TOPS in 02d_upgrades.js).
+// Traps: 48x48 art pixels, facing right. i: frame, e: rightmost column of the base picture (pushers), g: geometry (iceboxes).
+// Monsters: figure pixels, already moved along with the body. clip and i say which frame.
+// ============================================================
+function disc(q, cx, cy, rx, ry, c) { for (let k = -ry; k < ry; k++) { const w = Math.round(rx * Math.sqrt(1 - ((k + 0.5) / ry) ** 2)); if (w > 0) q(cx - w, cy + k, w * 2, 1, c); } }
+function orb(q, cx, cy, rx, ry, c, hi, lo) { disc(q, cx, cy, rx + 1, ry + 1, INK); disc(q, cx, cy, rx, ry, lo); disc(q, cx - 1, cy - 1, rx - 1, ry - 1, c); if (hi != null) { const w = Math.max(2, rx >> 1); q(cx - (rx >> 1) - 1, cy - Math.ceil(ry * 0.62), w, 1, hi); q(cx - (rx >> 1) - 2, cy - Math.ceil(ry * 0.62) + 1, Math.max(1, w >> 1), Math.max(1, ry >> 2), hi); } }
+function crate(q, x, y, w, h, c, hi, lo) { q(x - 1, y - 1, w + 2, h + 2, INK); q(x, y, w, h, c); if (hi != null) { q(x, y, w, 1, hi); q(x, y, 1, h, hi); } if (lo != null) { q(x, y + h - 1, w, 1, lo); q(x + w - 1, y, 1, h, lo); } }
+const PIX = { 1: INK, N: NIGHT, S: SLATE, D: DUSK, M: MIST, B: BONE, W: WINE, R: RED, O: ORANGE, G: GOLD, F: MOSS, L: GREEN, V: NAVY, U: BLUE, P: PLUM, T: BROWN };
+function spr(q, rows, x, y, flip) { rows.forEach((r, j) => { for (let k = 0; k < r.length; k++) { const c = PIX[r[flip ? r.length - 1 - k : k]]; if (c != null) q(x + k, y + j, 1, 1, c); } }); }
+function blaze(q, cx, base, w, h, n) {      // a flame h tall standing on row base; n flickers
+  for (let k = 0; k < h; k++) { const u = k / h, a = Math.max(1, Math.round(w * (u < 0.3 ? 0.75 + u * 0.8 : 1.35 * (1 - u)))), s = Math.round(Math.sin(u * 5 + n * 2.1) * u * 2.4), y = base - k; q(cx - a - 1 + s, y, a * 2 + 2, 1, INK); q(cx - a + s, y, a * 2, 1, RED); if (u < 0.8 && a > 1) q(cx - a + 1 + s, y, a * 2 - 2, 1, ORANGE); if (u < 0.55 && a > 3) q(cx - a + 3 + s, y, a * 2 - 6, 1, GOLD); if (u < 0.3 && a > 5) q(cx - a + 5 + s, y, a * 2 - 10, 1, BONE); }
+  q(cx + Math.round(Math.sin(5 + n * 2.1) * 2.4) - 1, base - h, 2, 1, INK); q(cx - w + 1, base + 1, w * 2 - 2, 1, INK);
+}
+function gem(q, x, y, w, h, c, hi, lo) { for (let k = 0; k < h; k++) { const u = k / h, a = Math.max(1, Math.round(w / 2 * (u < 0.25 ? 0.5 + u * 2 : (1 - u) * 1.33))); q(x - a - 1, y + k, a * 2 + 2, 1, INK); q(x - a, y + k, a * 2, 1, c); q(x - a, y + k, Math.max(1, a >> 1), 1, hi); if (a > 1) q(x + a - 1, y + k, 1, 1, lo); } q(x - 1, y + h, 2, 1, INK); }
+const CROWN = ['..1....1....1..', '.1B1..1B1..1B1.', '.1G1..1G1..1G1.', '.1GG11GGG11GG1.', '.1GGGGGGGGGGO1.', '.1GRRGGUUGRRO1.', '.1GRRGGUUGRRO1.', '.1OOOOOOOOOOO1.', '.1111111111111.'];
+const COIN = ['.111.', '1GBG1', '1GGO1', '1OOO1', '.111.'];
+const MINISPIDER = ['1..1.1..1', '.1.1.1.1.', '..11111..', '111GRG111', '..1RRR1..', '.1.111.1.', '1..1.1..1'];
+const NOTE = ['...1111111', '...1GGGGG1', '...1GG11G1', '...1G1.1G1', '...1G1.1G1', '.111G111G1', '1GGGG1GGG1', '1GGGG1GGG1', '1GGGG1GGG1', '.1111.111.'];
+// Which picture lies underneath. Most keep the final they grew from; these start cleaner so no scraps show through.
+const TOP_BASE = { pusher0: '', pusher1: '', pusher2: '', oil2: '', keg1: 'L1', keg2: 'L1', icebox0: 'bare', icebox2: '', lamp0: '', bat1: 'bare', ghost0: 'bare' };
+LOOK.bat.bare = { c: LOOK.bat[1].c }; LOOK.ghost.bare = { c: LOOK.ghost[0].c }; for (const n in ICEBOX) LOOK[n].bare = { c: LOOK[n][0].c };
+function topBase(name, v) { const b = TOP_BASE[(name.startsWith('icebox') ? 'icebox' : name) + v[0]]; return b == null ? v[0] : b; }
+function spire(q, x, y, w, h, c, hi, lo) { const a = w >> 1; for (let k = 0; k < h; k++) { const u = Math.max(1, Math.min(a, Math.ceil((k + 1) * 0.6))); q(x - u - 1, y + k, u * 2 + 2, 1, INK); q(x - u, y + k, u * 2, 1, c); q(x - u, y + k, u, 1, hi); if (u > 2) q(x + u - 1, y + k, 1, 1, lo); } q(x - 1, y - 1, 2, 1, INK); q(x - a - 1, y + h, a * 2 + 2, 1, INK); }
+function limb(q, P, c, hi, dot) { for (const [x, y, r] of P) disc(q, x, y, r + 1, r + 1, INK); for (const [x, y, r] of P) disc(q, x, y, r, r, c); for (const [x, y, r] of P) q(x - r + 1, y - 1, 1, 2, hi); P.forEach(([x, y, r], k) => { if (dot && k % 4 === 1 && r > 1) q(x + 1, y, 2, 2, dot); }); }
+Object.assign(TOPS, {
+  wall: {
+    0: (q) => {      // a little gatehouse, flag up
+      crate(q, 7, 9, 34, 37, DUSK, MIST, SLATE); for (const x of [6, 16, 26, 36]) crate(q, x, 5, 6, 6, DUSK, BONE, SLATE);
+      for (const y of [17, 26, 35]) q(8, y, 32, 1, SLATE); for (const [x, y] of [[15, 12], [32, 12], [11, 27], [37, 27], [11, 36], [37, 36]]) q(x, y, 1, 5, SLATE);
+      for (const x of [11, 32]) { q(x - 1, 14, 7, 13, INK); q(x, 15, 5, 11, NIGHT); q(x + 2, 16, 1, 9, GOLD); q(x, 20, 5, 1, GOLD); }
+      disc(q, 24, 32, 9, 8, INK); q(15, 32, 18, 15, INK); disc(q, 24, 32, 8, 7, NIGHT); q(16, 32, 16, 14, NIGHT); for (let k = 0; k < 4; k++) q(18 + k * 4, 27, 1, 19, MIST); for (const y of [31, 37, 43]) q(16, y, 16, 1, MIST);
+      q(22, 1, 2, 12, INK); q(23, 1, 1, 12, BONE); q(24, 1, 12, 9, INK); q(24, 2, 11, 6, RED); q(24, 6, 11, 2, WINE); q(28, 3, 3, 3, GOLD);
+    },
+    1: (q) => {      // boulders waiting for a push
+      orb(q, 12, 11, 9, 8, DUSK, BONE, SLATE); orb(q, 35, 12, 10, 9, MIST, BONE, DUSK); orb(q, 23, 20, 11, 10, DUSK, MIST, SLATE); orb(q, 9, 27, 7, 6, MIST, BONE, DUSK); orb(q, 39, 29, 7, 6, DUSK, MIST, SLATE);
+      for (const [x, y] of [[22, 18], [23, 19], [23, 20], [24, 21], [25, 21], [25, 22], [34, 11], [35, 12], [35, 13], [36, 14], [11, 11], [12, 12], [12, 13]]) q(x, y, 1, 1, INK);
+      for (const [x, y] of [[15, 38], [30, 41], [23, 36]]) { q(x - 1, y - 1, 5, 5, INK); q(x, y, 3, 3, DUSK); q(x, y, 2, 1, BONE); }
+    },
+    2: (q, x, i) => {      // a cauldron, tipped over the edge
+      for (const a of [9, 17, 25]) blaze(q, a, 39, 4, 11 + (a + i) % 3, i + a);
+      disc(q, 20, 17, 17, 13, INK); disc(q, 20, 17, 16, 12, DUSK); disc(q, 18, 15, 13, 9, MIST); disc(q, 21, 18, 13, 9, DUSK); q(8, 12, 3, 7, BONE); q(10, 20, 2, 3, BONE); q(12, 26, 16, 2, SLATE);
+      q(2, 3, 37, 9, INK); q(3, 4, 35, 7, MIST); q(3, 4, 35, 1, BONE); q(6, 6, 32, 4, RED); q(6, 6, 32, 3, ORANGE); q(9, 6, 20, 1, GOLD);
+      q(31, 5, 15, 42, INK); q(30, 6, 5, 4, ORANGE); q(32, 6, 13, 40, ORANGE); q(33, 6, 6, 38, GOLD); q(43, 9, 2, 36, RED); q(35, 10 + (i * 7) % 28, 2, 6, BONE); q(40, 8 + (i * 7 + 13) % 30, 1, 5, GOLD); q(32, 44, 3, 3, INK); q(39, 45, 3, 2, INK);
+    },
+  },
+  pusher: {
+    0: (q, x, i, e) => {      // a log with an iron ram's head
+      x.clearRect(22, 0, 26, 48); crate(q, 14, 16, Math.max(6, e - 28), 16, BROWN, ORANGE, WINE); for (const y of [21, 26]) q(16, y, Math.max(4, e - 31), 1, WINE); for (const a of [17, e - 20]) { q(a - 1, 14, 6, 20, INK); q(a, 15, 4, 18, DUSK); q(a, 15, 4, 2, BONE); q(a, 30, 4, 3, SLATE); }
+      const h = e - 13; q(h - 3, 14, 11, 20, INK); q(h - 2, 15, 9, 18, MIST); q(h - 2, 15, 9, 2, BONE); q(h - 2, 29, 9, 4, DUSK); q(h + 6, 18, 8, 12, INK); q(h + 6, 19, 7, 10, MIST); q(h + 6, 19, 7, 2, BONE); q(h + 6, 27, 7, 2, DUSK); q(h + 11, 21, 1, 2, INK); q(h + 11, 25, 1, 2, INK);
+      for (const y of [18, 27]) { q(h + 3, y, 4, 3, INK); q(h + 4, y + 1, 2, 1, RED); }
+      for (const s of [-1, 1]) { const C = [[0, 11, 5], [3, 14, 5], [7, 15, 4], [10, 13, 3], [10, 10, 2]]; for (const [a, b, r] of C) disc(q, h + a, 24 + s * b, r, r, INK); for (const [a, b, r] of C) disc(q, h + a, 24 + s * b, r - 1, r - 1, ORANGE); for (const [a, b, r] of C) q(h + a - 1, 24 + s * b - r + 1, Math.max(1, r - 1), 1, GOLD); for (const [a, b] of [[2, 15], [6, 18], [2, 10]]) q(h + a, 24 + s * b - 1, 1, 2, BROWN); }
+    },
+    1: (q, x, i, e) => {      // a long blue sleeve and a white glove: stop right there
+      x.clearRect(22, 0, 26, 48); const h = e - 14;
+      crate(q, 18, 15, Math.max(4, h - 20), 19, NAVY, BLUE, NIGHT); for (let a = 21; a < h - 6; a += 6) { q(a, 22, 4, 4, INK); q(a + 1, 23, 2, 2, GOLD); }
+      crate(q, h - 5, 12, 5, 24, BONE, BONE, MIST); q(h - 4, 22, 3, 3, GOLD);
+      q(h, 13, 9, 23, INK); q(h, 14, 8, 21, BONE); q(h, 31, 8, 4, MIST); for (let k = 0; k < 4; k++) { const y = 10 + k * 7, l = [5, 7, 7, 5][k]; q(h + 6, y, l + 2, 7, INK); q(h + 6, y + 1, l, 5, BONE); q(h + 6, y + 5, l, 1, MIST); }
+      q(h - 1, 36, 9, 8, INK); q(h, 35, 7, 8, BONE); q(h, 41, 6, 2, MIST); q(h + 2, 19, 1, 10, MIST); q(h + 4, 21, 1, 7, MIST);
+    },
+    2: (q, x, i, e) => {      // a whaling harpoon and its rope
+      x.clearRect(22, 0, 26, 48); disc(q, 12, 24, 13, 16, INK); orb(q, 12, 24, 11, 14, ORANGE, null, BROWN); for (let k = 0; k < 16; k++) { const y = 34 + Math.round(Math.sin(k * 0.45) * 3); q(14 + k, y - 1, 1, 4, INK); } for (let k = 0; k < 15; k++) q(14 + k, 34 + Math.round(Math.sin(k * 0.45) * 3), 1, 2, k & 1 ? GOLD : ORANGE); for (let k = 0; k < 6; k++) { q(3 + (k === 0 || k === 5 ? 2 : 0), 13 + k * 4, 17 - (k === 0 || k === 5 ? 4 : 0), 1, BROWN); q(5, 14 + k * 4, 6, 1, GOLD); } disc(q, 12, 24, 4, 5, INK); disc(q, 12, 24, 3, 4, SLATE); q(10, 21, 2, 2, BONE);
+      q(18, 21, e - 24, 7, INK); q(18, 22, e - 24, 5, MIST); q(18, 22, e - 24, 2, BONE); q(18, 26, e - 24, 1, DUSK); for (let a = 24; a < e - 12; a += 5) { q(a, 20, 2, 9, INK); q(a, 21, 1, 7, GOLD); }
+      for (let k = 0; k < 15; k++) { const w = Math.round((15 - k) * 0.85), a = e - 14 + k; q(a, 24 - w - 1, 1, w * 2 + 2, INK); q(a, 24 - w, 1, w * 2, MIST); q(a, 24 - w, 1, Math.max(1, w), BONE); if (k < 5 && w > 6) q(a, 21, 1, 6, k < 4 ? INK : MIST); }
+      for (const s of [-1, 1]) for (let k = 0; k < 6; k++) { const y = 24 + s * (12 - k) - (s < 0 ? 0 : 3); q(e - 18 + k, y - 1 + s * -1, 3, 5, INK); q(e - 18 + k, y - s, 2, 3, s < 0 ? BONE : MIST); }
+    },
+  },
+  pit: {
+    0: (q, x, i) => {      // the bear
+      const blink = i === 2; for (const s of [-1, 1]) { orb(q, 24 + s * 11, 14, 5, 5, BROWN, ORANGE, WINE); disc(q, 24 + s * 11, 15, 2, 2, WINE); }
+      orb(q, 24, 24, 16, 13, BROWN, ORANGE, WINE); disc(q, 24, 30, 9, 7, INK); disc(q, 24, 30, 8, 6, ORANGE); disc(q, 23, 29, 6, 4, GOLD); q(20, 24, 8, 5, INK); q(21, 24, 3, 1, MIST);
+      q(23, 29, 2, 3, INK); q(18, 32, 12, 5, INK); q(19, 33, 10, 3, RED); for (const a of [19, 22, 25, 28]) q(a, 32, 1, 2, BONE); q(20, 36, 1, 1, BONE); q(27, 36, 1, 1, BONE);
+      for (const a of [13, 30]) { q(a, 18, 5, 5, INK); if (blink) q(a, 20, 5, 1, WINE); else { q(a + 1, 19, 3, 3, RED); q(a + 1, 19, 1, 1, BONE); } } for (let k = 0; k < 4; k++) { q(12 + k, 15 + k, 3, 1, INK); q(33 - k, 15 + k, 3, 1, INK); }
+      for (const a of [3, 34]) { q(a, 36, 11, 9, INK); q(a + 1, 37, 9, 6, BROWN); q(a + 1, 37, 9, 1, ORANGE); for (let k = 0; k < 3; k++) { q(a + 1 + k * 3, 42, 3, 5, INK); q(a + 2 + k * 3, 42, 1, 4, BONE); } }
+    },
+    1: (q, x, i) => {      // the floor gave up, and took the furniture along
+      q(0, 0, 48, 48, INK); for (const [ry, rx, c] of [[23, 23, BROWN], [20, 21, WINE], [17, 18, NIGHT]]) { disc(q, 24, 24, rx, ry, c); }
+      for (const [a, b, w, h] of [[1, 1, 14, 6], [17, 0, 12, 5], [33, 1, 14, 7], [0, 11, 5, 13], [43, 12, 5, 14], [0, 30, 6, 12], [42, 32, 6, 9], [3, 42, 13, 6], [19, 44, 10, 4]]) { q(a, b, w, h, INK); q(a, b, w - 1, h - 1, DUSK); q(a, b, w - 1, 1, MIST); q(a, b, 1, h - 1, MIST); }
+      disc(q, 24, 26, 14, 13, INK);
+      q(16, 11, 15, 16, INK); q(17, 12, 13, 13, RED); q(17, 12, 13, 2, ORANGE); for (const [a, b] of [[19, 16], [23, 16], [27, 16], [21, 20], [25, 20]]) q(a, b, 1, 1, WINE); q(13, 20, 7, 13, INK); q(14, 21, 5, 10, RED); q(14, 21, 5, 1, ORANGE); q(27, 20, 7, 13, INK); q(28, 21, 5, 10, WINE); q(28, 21, 5, 1, RED); q(19, 25, 9, 9, INK); q(19, 26, 9, 5, RED); q(19, 26, 9, 1, ORANGE); q(15, 32, 3, 4, BROWN); q(29, 32, 3, 4, BROWN);      // an armchair
+      for (const [a, b] of [[8, 14], [37, 20], [11, 36], [35, 38]]) { const y = b + (i % 3); q(a - 1, y - 1, 5, 5, INK); q(a, y, 3, 3, DUSK); q(a, y, 2, 1, BONE); }
+    },
+    2: (q, x, i) => {      // a steel slide with the washing still on it
+      q(7, 9, 34, 33, INK); q(9, 9, 30, 32, SLATE); for (let k = 0; k < 5; k++) q(12 + k, 10 + k * 7, 24 - k * 2, 2, DUSK); q(9, 9, 3, 32, MIST); q(9, 9, 1, 32, BONE); q(36, 9, 3, 32, MIST); q(38, 9, 1, 32, DUSK); q(12, 33, 24, 8, NIGHT);
+      const d = [0, 1, 2][i % 3];
+      q(10, 9 + d, 20, 8, INK); q(14, 9 + d, 12, 19, INK); q(11, 10 + d, 18, 5, BONE); q(15, 10 + d, 10, 17, BONE); q(24, 14 + d, 1, 13, MIST); q(17, 9 + d, 6, 3, INK); for (const y of [15, 19, 23]) q(15, y + d, 10, 2, BLUE); q(10, 16 + d, 5, 1, INK); q(25, 16 + d, 5, 1, INK); q(14, 17 + d, 1, 11, INK);
+      q(27, 18 + d, 10, 14, INK); q(28, 19 + d, 8, 12, RED); for (const y of [20, 24]) q(28, y + d, 8, 2, BONE); q(23, 28 + d, 14, 9, INK); q(24, 29 + d, 12, 7, RED); q(24, 29 + d, 4, 7, BONE); q(28, 34 + d, 8, 2, WINE); q(34, 19 + d, 2, 14, WINE);
+      q(1, 38, 46, 9, INK); q(2, 39, 44, 6, ORANGE); q(2, 39, 44, 1, GOLD); for (let k = 0; k < 11; k++) { q(3 + k * 4, 40, 2, 2, BROWN); q(5 + k * 4, 42, 2, 2, BROWN); }      // the wicker basket under it
+    },
+  },
+  web: {
+    0: (q, x, i) => {      // a box of matches, open
+      for (let k = 0; k < 4; k++) { const a = 12 + k * 7, h = [10, 14, 12, 9][k]; q(a - 1, 25 - h, 5, h + 2, INK); q(a, 26 - h, 3, h, BONE); q(a + 2, 26 - h, 1, h, MIST); q(a - 2, 20 - h, 7, 7, INK); q(a - 1, 21 - h, 5, 5, RED); q(a - 1, 21 - h, 2, 2, ORANGE); }
+      crate(q, 9, 22, 30, 19, RED, ORANGE, WINE); q(9, 22, 30, 3, INK); q(10, 22, 28, 2, BROWN); q(9, 35, 30, 4, BROWN); for (let k = 0; k < 15; k++) q(9 + k * 2, 35 + (k & 1) * 2, 1, 2, WINE); q(16, 27, 16, 7, GOLD); q(16, 33, 16, 1, ORANGE); blaze(q, 24, 32, 2, 5, 0);
+    },
+    1: (q, x, i) => {      // a big white sheet, pegged at the corners
+      for (let y = 0; y < 38; y++) { const l = 5 + Math.round(Math.sin(y * 0.35) * 1.4), r = 43 + Math.round(Math.sin(y * 0.35 + 2) * 1.4); q(l - 1, 5 + y, r - l + 2, 1, INK); q(l, 5 + y, r - l, 1, BONE); q(r - 3, 5 + y, 3, 1, MIST); if (y > 33) q(l, 5 + y, r - l, 1, MIST); }
+      q(6, 4, 36, 1, INK); for (let k = 0; k < 6; k++) { q(6 + k * 6, 43, 5, 2, INK); q(7 + k * 6, 42, 3, 2, MIST); }
+      for (const [a, h] of [[12, 15], [18, 24], [25, 18], [32, 26], [38, 14]]) { q(a, 7, 1, h, MIST); q(a + 1, 7, 1, h - 5, DUSK); }
+      
+      for (const a of [6, 21, 36]) { q(a - 1, 0, 6, 10, INK); q(a, 1, 4, 8, ORANGE); q(a, 1, 1, 8, GOLD); q(a + 2, 4, 1, 5, INK); }
+    },
+    2: (q, x, i) => {      // egg sacs, and the first ones out
+      orb(q, 7, 10, 6, 8, BONE, null, MIST); orb(q, 41, 13, 5, 7, BONE, null, MIST); orb(q, 8, 38, 6, 7, BONE, null, MIST); for (const [a, b] of [[4, 8], [39, 11], [5, 36]]) { q(a, b, 6, 1, DUSK); q(a, b + 4, 6, 1, DUSK); q(a + 2, b - 3, 1, 9, MIST); }
+      q(12, 6, 5, 7, INK); const s = i % 2; spr(q, MINISPIDER, 34, 25 + s); spr(q, MINISPIDER, 14, 1 - s + 1); spr(q, MINISPIDER, 21, 40 - s); q(20, 16, 3, 1, GOLD); q(25, 16, 3, 1, GOLD);
+    },
+  },
+  chest: {
+    0: (q, x, i) => {      // it stopped pretending
+      const open = i === 3 || i === 4, y0 = [0, -2, -4, -10, -10, -4, -2][i] || 0, ly = open ? 8 : Math.max(7, 11 + y0), mh = open ? 24 : 14, my = open ? 14 : 20;
+      q(4, my, 40, mh, INK); q(6, my + 1, 36, mh - 2, open ? NIGHT : WINE); for (let k = 0; k < 6; k++) for (let r = 0; r < 5; r++) { q(6 + k * 6 + (r >> 1), my + 1 + r, 5 - (r >> 1) * 2, 1, r > 3 ? MIST : BONE); q(7 + k * 6 + (r >> 1), my + mh - 2 - r, 5 - (r >> 1) * 2, 1, r > 3 ? MIST : BONE); }
+      q(18, my + mh - 8, 13, 47 - my - mh + 8, INK); q(19, my + mh - 8, 11, 46 - my - mh + 7, RED); q(19, my + mh - 8, 2, 44 - my - mh + 7, ORANGE); q(24, my + mh - 8, 1, 42 - my - mh + 7, WINE); q(20, 44, 9, 1, WINE);
+      for (const a of [13, 34]) { orb(q, a, ly, 6, 6, BONE, null, MIST); disc(q, a + 1, ly + 1, 3, 3, RED); q(a + 1, ly - 1, 2, 4, INK); } for (let k = 0; k < 5; k++) { q(6 + k * 2, ly - 7 + k, 4, 2, INK); q(38 - k * 2, ly - 7 + k, 4, 2, INK); }
+    },
+    1: (q, x, i) => {      // a crown on the lid and more gold than fits
+      const y0 = [0, -2, -4, -10, -10, -4, -2][i] || 0;
+      if (y0 < -8) {      // lid up: a heap of coins to the brim, with the crown on top
+        q(4, 9, 40, 19, INK); q(6, 10, 36, 18, NIGHT); q(5, 27, 38, 12, GOLD); q(4, 27, 1, 12, INK); q(43, 27, 1, 12, INK); q(5, 27, 38, 2, BONE); q(5, 37, 38, 1, ORANGE); q(11, 29, 4, 9, BONE); q(33, 29, 4, 9, BONE); q(18, 32, 12, 1, ORANGE); q(4, 29, 40, 1, INK);
+        for (const [a, b] of [[24, 13], [18, 15], [29, 16], [13, 19], [23, 18], [35, 20], [18, 21], [29, 22], [9, 23], [39, 24], [14, 25], [24, 24], [34, 26], [19, 27], [29, 27], [9, 27], [39, 28]]) { disc(q, a, b, 4, 3, INK); disc(q, a, b, 3, 2, GOLD); q(a - 1, b - 1, 2, 1, BONE); q(a - 1, b + 1, 3, 1, ORANGE); }
+        q(4, 28, 40, 4, INK); q(5, 29, 38, 2, BONE); q(5, 31, 38, 1, GOLD);
+        q(16, 0, 17, 9, INK); spr(q, CROWN, 17, 0);
+      } else spr(q, CROWN.map(r => r.replace('1111111111111', '1WWWWWWWWWWW1')), 17, Math.max(0, y0 + 1));
+      for (const [a, b] of [[0, 43], [4, 43], [8, 43], [12, 43], [27, 43], [31, 43], [35, 43], [2, 39], [6, 39], [30, 39], [34, 39], [4, 35], [33, 36], [17, 43], [22, 43]]) spr(q, COIN, a, b);
+      for (const [a, b, c, d] of [[12, 37, RED, WINE], [26, 37, BLUE, NAVY], [39, 41, GREEN, MOSS]]) { q(a, b, 6, 6, INK); q(a + 1, b + 1, 4, 4, c); q(a + 1, b + 1, 2, 1, BONE); q(a + 1, b + 4, 4, 1, d); }
+    },
+    2: (q, x, i) => {      // one very large rocket
+      const y0 = [0, 0, 0, 0, 0, 0, 0][i] || 0;
+      for (const [a, c, d] of [[8, BLUE, NAVY], [34, GREEN, MOSS]]) { q(a - 1, 8, 8, 28, INK); q(a, 10, 6, 25, c); q(a + 4, 10, 2, 25, d); for (let k = 0; k < 4; k++) q(a, 13 + k * 6, 6, 2, BONE); for (let k = 0; k < 6; k++) { q(a + 2 - (k >> 1), 4 + k, 2 + (k >> 1) * 2, 1, GOLD); q(a + 1 - (k >> 1), 4 + k, 1, 1, INK); q(a + 4 + (k >> 1), 4 + k, 1, 1, INK); } }
+      q(17, 9, 14, 31, INK); q(18, 10, 12, 29, BONE); q(28, 10, 2, 29, MIST); for (let k = 0; k < 4; k++) for (let r = 0; r < 12; r++) q(18 + r, 12 + k * 7 + (r >> 2), 1, 3, r > 9 ? WINE : RED); for (let k = 0; k < 10; k++) { const w = 1 + Math.round(k * 0.7); q(24 - w - 1, k, w * 2 + 2, 1, INK); q(24 - w, k, w * 2, 1, RED); q(24 - w, k, Math.max(1, w >> 1), 1, ORANGE); }
+      for (const [a, s] of [[13, 1], [30, -1]]) { q(a, 33, 5, 11, INK); q(a + (s > 0 ? 1 : 0), 34, 4, 9, GOLD); q(a + (s > 0 ? 1 : 0), 41, 4, 2, ORANGE); } q(22, 40, 4, 7, INK); q(23, 40, 2, 6, MIST); q(22 + (i & 1), 45, 3, 2, GOLD);
+    },
+  },
+  water: {
+    0: (q, x, i) => {      // frozen over, with one hole already
+      q(0, 0, 48, 48, BLUE); q(0, 0, 48, 46, BONE); for (const [a, b, w] of [[2, 4, 14], [27, 3, 11], [34, 12, 10], [4, 38, 9], [30, 42, 12], [3, 19, 6]]) q(a, b, w, 1, BLUE); for (const [a, b, w] of [[6, 7, 7], [31, 6, 9], [37, 33, 8], [10, 42, 10]]) q(a, b, w, 1, MIST);
+      disc(q, 24, 26, 15, 12, INK); disc(q, 24, 26, 14, 11, BLUE); disc(q, 24, 27, 13, 9, NAVY); disc(q, 25, 28, 10, 6, NIGHT);
+      for (const [a, b, dx, dy, n] of [[11, 17, -1, -1, 9], [36, 17, 1, -1, 9], [10, 33, -1, 1, 8], [39, 34, 1, 1, 7], [24, 13, 0, -1, 8]]) for (let k = 0; k < n; k++) { const z = (k % 3 === 2 ? 1 : 0); q(a + dx * k + z, b + dy * k, 1, 2, NAVY); }
+      const b = i % 4 < 2 ? 0 : 1; q(16, 21 + b, 16, 10, INK); q(17, 20 + b, 14, 10, INK); q(18, 21 + b, 12, 8, DUSK); q(18, 21 + b, 12, 1, BONE); q(18, 22 + b, 2, 6, MIST); q(23, 24 + b, 7, 2, INK); q(22, 16 + b, 4, 6, INK); q(23, 14 + b, 5, 6, INK); q(24, 15 + b, 3, 4, RED); q(23, 18 + b, 2, 3, RED); q(14, 30 + b, 20, 1, BLUE); q(17, 32 + b, 13, 1, BLUE);      // somebody's helmet
+    },
+    1: (q, x, i) => {      // a dynamo on a raft
+      q(4, 38, 40, 7, INK); q(5, 39, 38, 4, BROWN); q(5, 39, 38, 1, ORANGE); for (const a of [14, 24, 34]) q(a, 39, 1, 4, WINE); q(3, 45, 42, 1, GREEN);
+      crate(q, 9, 17, 30, 20, SLATE, MIST, NIGHT); q(10, 32, 28, 4, NIGHT); for (let k = 0; k < 7; k++) q(12 + k * 4, 33, 2, 2, GOLD);
+      for (const a of [12, 31]) { q(a - 1, 3, 7, 15, INK); for (let k = 0; k < 3; k++) { q(a - 1, 6 + k * 4, 7, 3, INK); q(a, 6 + k * 4, 5, 2, BONE); q(a + 3, 6 + k * 4, 2, 2, MIST); } q(a + 1, 3, 3, 3, GOLD); }
+      orb(q, 24, 25, 8, 7, GOLD, BONE, ORANGE); for (const [a, b, w, h] of [[24, 19, 3, 3], [22, 22, 3, 3], [20, 25, 8, 2], [24, 27, 2, 3], [22, 29, 2, 2]]) q(a, b, w, h, INK);
+      const z = i % 3; for (let k = 0; k < 13; k++) q(18 + k, 3 + [0, 2, 1, 3][(k + z) % 4], 1, 2, k & 1 ? BONE : BLUE); for (const s of [0, 1]) { const m = a => (s ? 47 - a : a); for (let k = 0; k < 7; k++) q(m(7 - k), 24 + k * 2, 1, 3, INK); q(m(1 + z), 40 - z * 3, 1, 3, BONE); }
+    },
+    2: (q, x, i) => {      // all of the eel that fits
+      const w = [0, 0, 1, 1, 1, 0][i % 6];
+      for (const [cx, cy, r] of [[9, 34, 9], [38, 38, 8]]) { disc(q, cx, cy, r, r + 2, INK); disc(q, cx, cy, r - 1, r + 1, ORANGE); disc(q, cx, cy, r - 4, r - 3, INK); for (let k = 0; k < 4; k++) q(cx - r + 2 + k * 4, cy - r + 1 + (k === 0 || k === 3 ? 3 : 0), 2, 2, BROWN); q(cx - r - 1, cy + 5, r * 2 + 2, 9, NAVY); q(cx - r - 1, cy + 5, r * 2 + 2, 1, BLUE); q(cx - r + 3, cy + 8, 7, 1, BLUE); }
+      q(14, 16 + w, 21, 25, INK); q(15, 16 + w, 19, 25, ORANGE); q(31, 24 + w, 3, 16, BROWN); disc(q, 24, 17 + w, 16, 15, INK); disc(q, 24, 17 + w, 15, 14, BROWN); disc(q, 23, 16 + w, 14, 13, ORANGE); disc(q, 21, 10 + w, 8, 5, GOLD); for (let k = 0; k < 4; k++) { q(22 + k, 1 + w - (k & 1), 2, 3, INK); } q(21, 2 + w, 7, 2, WINE);
+      for (const a of [16, 32]) { disc(q, a, 11 + w, 5, 5, INK); disc(q, a, 11 + w, 4, 4, BONE); q(a - (a > 20 ? 2 : 0), 10 + w, 2, 4, INK); } for (let k = 0; k < 4; k++) { q(12 + k * 2, 4 + w + k, 3, 2, INK); q(33 - k * 2, 4 + w + k, 3, 2, INK); }
+      disc(q, 24, 24 + w, 13, 7, INK); q(12, 18 + w, 24, 6, INK); disc(q, 24, 24 + w, 12, 6, WINE); q(13, 19 + w, 22, 5, WINE); for (let k = 0; k < 5; k++) { q(14 + k * 4, 19 + w, 3, 2, BONE); q(15 + k * 4, 21 + w, 1, 2, BONE); if (k && k < 4) { q(15 + k * 4, 26 + w, 2, 3, BONE); q(15 + k * 4, 25 + w, 1, 1, MIST); } }
+      q(9, 39, 31, 9, NAVY); q(9, 39, 31, 1, BLUE); q(6, 41, 11, 1, BONE); q(30, 42, 12, 1, BONE); q(18, 44, 10, 1, BLUE);
+    },
+  },
+  oil: {
+    0: (q, x, i) => { for (const [a, b, w, h] of [[10, 25, 4, 13], [37, 24, 4, 14]]) blaze(q, a, b + 8, w, h, i + a); blaze(q, 24, 36, 11, 31, i); blaze(q, 14, 42, 4, 9, i + 1); blaze(q, 33, 42, 4, 10, i + 2); },
+    1: (q, x, i) => {      // the good polish, and a cloth
+      disc(q, 23, 33, 17, 9, INK); disc(q, 23, 32, 16, 8, GOLD); disc(q, 23, 34, 15, 6, ORANGE); q(7, 21, 33, 12, INK); q(8, 21, 31, 12, GOLD); q(33, 21, 6, 12, ORANGE); q(8, 25, 31, 5, RED); q(13, 26, 20, 3, BONE); for (const a of [15, 19, 23, 27, 30]) q(a, 27, 2, 1, RED);
+      disc(q, 23, 21, 17, 8, INK); disc(q, 23, 20, 16, 7, MIST); disc(q, 23, 21, 13, 5, INK); disc(q, 23, 21, 12, 4, BLUE); disc(q, 21, 20, 7, 2, BONE);
+      q(27, 6, 18, 14, INK); q(28, 7, 16, 11, BONE); for (let k = 0; k < 4; k++) q(29 + k * 4, 7, 2, 11, RED); q(28, 11, 16, 2, RED); q(29, 17, 5, 5, INK); q(30, 17, 3, 4, BONE); q(38, 17, 5, 6, INK); q(39, 17, 3, 5, RED);
+      const s = i % 3; for (const [a, b, k] of [[7, 9, 0], [17, 5, 1], [42, 28, 2]]) { const r = k === s ? 4 : 2; q(a - r, b, r * 2 + 1, 1, BONE); q(a, b - r, 1, r * 2 + 1, BONE); q(a - 1, b - 1, 3, 3, BONE); }
+    },
+    2: (q, x, i) => {      // it was here before the house
+      const w = [0, 1, 0][i % 3]; disc(q, 24, 33, 21, 13, INK); disc(q, 24, 33, 19, 11, NIGHT); disc(q, 20, 29, 9, 3, PLUM);
+      const L = [], M = []; for (let k = 0; k < 26; k++) { const u = k / 25, r = Math.max(1, Math.round(5 - u * 4)); if (k < 15) { L.push([8 - Math.round(Math.sin(k * 0.22) * 2), 39 - k * 2, r]); M.push([40 + Math.round(Math.sin(k * 0.22) * 2), 41 - k * 2, r]); } else { const a = (k - 15) * 0.5; L.push([13 + w - Math.round(Math.cos(a) * 6), 10 - Math.round(Math.sin(a) * 6), r]); M.push([34 - w + Math.round(Math.cos(a) * 6), 12 - Math.round(Math.sin(a) * 6), r]); } }
+      limb(q, L, GREEN, BONE, BONE); limb(q, M, GREEN, BONE, BONE); q(2, 42, 13, 3, INK); q(33, 43, 13, 3, INK);
+      disc(q, 24, 32, 12, 10, INK); disc(q, 24, 32, 11, 9, MOSS); disc(q, 24, 33, 10, 7, BONE); disc(q, 25 + w, 33, 5, 6, GOLD); disc(q, 25 + w, 33, 4, 5, ORANGE); q(24 + w, 29, 2, 8, INK); q(20, 29, 2, 2, BONE);
+    },
+  },
+  keg: {
+    0: (q, x, i) => {      // friends of the keg, and a sign to be safe
+      for (const a of [11, 37]) { orb(q, a, 38, 9, 9, BROWN, ORANGE, WINE); disc(q, a, 38, 7, 7, WINE); disc(q, a, 38, 6, 6, BROWN); for (const b of [-3, 1]) q(a + b, 33, 1, 10, WINE); q(a - 4, 36, 8, 4, INK); q(a - 3, 37, 6, 2, RED); }
+      q(12, 14, 24, 21, INK); q(13, 15, 22, 18, GOLD); q(13, 31, 22, 2, ORANGE); q(13, 27, 22, 2, INK); for (let k = 0; k < 6; k++) q(13 + k * 4, 29, 2, 4, INK); for (const a of [14, 32]) q(a, 17, 1, 1, INK); spr(q, ['111.1..1.111', '.1..11.1..1.', '.1..1.11..1.', '.1..1..1..1.'].map(r => r), 18, 19); q(18, 23, 12, 1, GOLD);
+      for (const [a, h] of [[5, 26], [42, 26]]) { q(a - 1, h, 4, 5, INK); q(a, h + 1, 2, 4, BONE); q(a, h - 2 + (i & 1), 2, 3, GOLD); }
+    },
+    1: (q, x, i) => {      // the whole drawer
+      q(14, 20, 20, 14, BROWN); q(14, 20, 1, 9, ORANGE); const K = ['.11.', '1BM1', '1BM1', '1BM1', '1BM1', '1BM1', '1BM1', '1BM1', '1BM1', '1BM1', '1MD1', '1WW1', '1WW1'], F = ['1.1.1', 'B1B1B', 'B1B1B', 'B1B1B', 'BBBBB', '1BBM1', '.1M1.', '.1M1.', '.1M1.', '.1M1.', '.1M1.', '.1M1.', '.1M1.'], P2 = ['.111.', '1BBM1', '1BBM1', '1BMM1', '1BMM1', '.1M1.', '.1M1.', '.1M1.', '.1M1.', '.1M1.', '.1M1.', '.1M1.', '.1M1.'];
+      [[K, 5, 15], [F, 11, 13], [P2, 18, 15], [K, 25, 12], [F, 31, 14], [P2, 38, 15]].forEach(([r, a, b]) => spr(q, r, a, b));
+      crate(q, 2, 28, 44, 17, BROWN, ORANGE, WINE); q(4, 31, 40, 1, WINE); q(4, 41, 40, 1, WINE); q(4, 31, 1, 11, WINE); q(43, 31, 1, 11, WINE); q(17, 33, 14, 7, INK); q(18, 34, 12, 4, GOLD); q(18, 34, 12, 1, BONE); q(21, 36, 6, 2, INK);
+    },
+    2: (q, x, i) => {      // a sack of more, tipping into the top
+      x.clearRect(31, 0, 17, 17); q(31, 16, 9, 2, INK); const g = i % 2; for (const [a, b] of g ? [[33, 6]] : [[33, 6], [35, 5], [37, 4]]) { q(a - 1, b - 1, 4, 4, INK); q(a, b, 2, 2, BONE); } const fx = g ? 37 : 41, fy = g ? 5 : 3; q(fx - 2, fy - 2, 5, 5, ORANGE); q(fx - 1, fy - 1, 3, 3, GOLD); q(fx, fy, 1, 1, BONE); q(fx + 4, fy, 1, 1, GOLD); q(fx, fy + 4, 1, 1, ORANGE);
+      q(8, 0, 25, 18, INK); q(7, 4, 27, 10, INK); q(9, 1, 23, 16, BROWN); q(8, 5, 25, 8, BROWN); q(9, 1, 23, 2, ORANGE); q(11, 1, 6, 1, GOLD);      // a second, smaller keg on top
+      q(29, 3, 3, 14, WINE); q(32, 5, 1, 8, WINE); for (const a of [14, 20, 26]) q(a, 3, 1, 14, WINE); q(10, 5, 2, 8, ORANGE);
+      q(8, 4, 25, 2, SLATE); q(9, 4, 9, 1, BONE); q(18, 4, 8, 1, MIST); q(8, 13, 25, 2, SLATE); q(9, 13, 9, 1, BONE); q(18, 13, 8, 1, MIST);
+      q(14, 6, 13, 7, INK); q(15, 7, 11, 5, BONE); q(17, 7, 3, 1, RED); q(19, 8, 2, 1, RED); q(17, 9, 3, 1, RED); q(17, 10, 1, 1, RED); q(17, 11, 4, 1, RED); q(22, 8, 1, 3, RED); q(21, 9, 3, 1, RED);
+    },
+  },
+  icebox: {
+    0: (q, x, i, g) => {      // ice up both sides, and a new resident
+      const [x0, y0, x1] = g.b, [ex, ey] = g.f, c = (x0 + x1) >> 1, t = 17; q(ex - 8, ey - 8, 17, 17, BLUE); if (g === ICEBOX.iceboxU) q(x0 + 2, 20, 8, 18, BLUE);
+      for (const [a, h, w] of [[x0 + 3, 25, 8], [x1 - 4, 20, 8], [x0 - 1 < 4 ? 4 : x0 - 1, 13, 6], [Math.min(43, x1 + 2), 11, 6]]) spire(q, a, 46 - h, w, h, BLUE, BONE, NAVY);
+      disc(q, c, t + 16, 9, 12, INK); disc(q, c, t + 16, 8, 11, NIGHT); disc(q, c, t + 6, 7, 7, INK); disc(q, c, t + 6, 6, 6, NIGHT); disc(q, c + 1, t + 17, 5, 8, BONE); q(c - 4, t + 4, 9, 5, BONE); q(c - 3, t + 4, 2, 3, INK); q(c + 2, t + 4, 2, 3, INK); q(c - 1, t + 7, 4, 3, ORANGE); q(c, t + 9, 2, 1, RED);
+      q(c - 11, t + 12, 3, 10, INK); q(c - 10, t + 13, 2, 8, SLATE); q(c + 8, t + 12, 3, 10, INK); q(c + 8, t + 13, 2, 8, SLATE); q(c - 8, t + 26, 16, 4, INK); q(c - 7, t + 27, 5, 2, ORANGE); q(c + 2, t + 27, 5, 2, ORANGE);
+    },
+    1: (q, x, i, g) => {      // a rack of spare icicles, loaded
+      const [x0, y0, x1] = g.b, l = x0 + 3, w = x1 - x0 - 8; q(l - 1, 17, w + 2, 27, INK); q(l, 18, w, 25, NAVY); q(l, 18, w, 1, BLUE);
+      for (let k = 0; k * 7 + 5 < w; k++) for (let r = 0; r < 19; r++) { const u = Math.max(1, Math.round((19 - r) / 6)), a = l + 4 + k * 7; q(a - u - 1, 20 + r, u * 2 + 2, 1, INK); q(a - u, 20 + r, u * 2, 1, BLUE); q(a - u, 20 + r, u, 1, BONE); }
+      q(l - 2, 24, w + 4, 5, INK); q(l - 1, 25, w + 2, 3, GOLD); q(l - 1, 27, w + 2, 1, ORANGE); q(l + (w >> 1) - 2, 24, 5, 5, INK); q(l + (w >> 1) - 1, 25, 3, 3, i === 3 ? BONE : RED);
+    },
+    2: (q, x, i, g) => {      // a very large snowball. It has picked somebody up
+      const [x0, y0, x1] = g.b, c = (x0 + x1) >> 1, k2 = i % 2;
+      for (const [a, d] of [[c - 8, 0], [c + 4, 2]]) { q(a - 1, 9 + d, 7, 16, INK); q(a, 10 + d, 5, 15, RED); q(a, 10 + d, 1, 15, ORANGE); q(a - 2, 5 + d + k2, 11, 7, INK); q(a - 1, 6 + d + k2, 9, 5, NAVY); q(a - 1, 6 + d + k2, 9, 1, BLUE); }
+      for (const d of [0, 1]) { const y = 2 + d * 2 + k2, a = c - 13 + d * 11; q(a - 1, y - 1, 18, 5, INK); q(a, y, 16, 3, GOLD); q(a, y + 2, 16, 1, ORANGE); }
+      disc(q, c, 32, 18, 15, INK); disc(q, c, 32, 17, 14, BLUE); disc(q, c - 1, 31, 16, 13, MIST); disc(q, c - 2, 30, 14, 11, BONE); for (const [a, b, w] of [[c - 9, 27, 6], [c + 2, 33, 7], [c - 6, 38, 7], [c + 4, 25, 4]]) { q(a, b, w, 1, MIST); q(a + w, b - 1, 1, 1, MIST); }
+      q(c + 7, 30 - k2, 9, 8, INK); q(c + 8, 31 - k2, 7, 6, RED); q(c + 8, 31 - k2, 7, 1, ORANGE); q(c + 13, 27 - k2, 4, 6, INK); q(c + 14, 28 - k2, 2, 4, RED); for (const [a, b] of [[c - 18 < 2 ? 2 : c - 18, 42], [Math.min(43, c + 16), 43]]) { disc(q, a + 1, b, 4, 4, INK); disc(q, a + 1, b, 3, 3, BONE); }
+    },
+  },
+  spores: {
+    0: (q, x, i) => {      // the pipe that started it
+      q(0, 1, 48, 10, INK); q(0, 2, 48, 8, DUSK); q(0, 3, 48, 2, BONE); q(0, 8, 48, 2, SLATE); for (const a of [5, 34]) { q(a - 1, 0, 8, 12, INK); q(a, 1, 6, 10, MIST); q(a, 1, 2, 10, BONE); q(a + 4, 1, 2, 10, DUSK); } q(18, 4, 11, 5, INK); for (const [a, b] of [[17, 3], [21, 8], [26, 2], [29, 7]]) q(a, b, 2, 2, INK); q(20, 5, 7, 3, GREEN);
+      const d = i % 4; q(21, 9, 5, 5, INK); q(22, 8, 3, 5, GREEN); q(22, 14 + d, 3, 3, GREEN); q(22, 14 + d, 1, 1, BONE);
+      const u = i % 2, C = [[7, 38, 6], [15, 41, 5], [24, 40 - u, 6], [33, 41, 5], [41, 38 + u, 6]]; for (const [a, b, r] of C) disc(q, a, b, r + 1, r + 1, INK); q(5, 40, 38, 7, INK); for (const [a, b, r] of C) disc(q, a, b, r, r, GREEN); q(5, 40, 38, 6, GREEN); q(4, 43, 40, 3, MOSS); for (const [a, b, r] of C) q(a - 3, b - r + 2, 3, 1, BONE); for (const a of [11, 19, 28, 37]) q(a, 40, 1, 3, MOSS);
+    },
+    1: (q, x, i) => {      // they have been watching
+      for (const [cx, cy, r] of [[18, 20, 6], [30, 20, 6]]) { disc(q, cx, cy, r + 1, r + 1, INK); disc(q, cx, cy, r, r, BONE); const L = ['.111111.', '11....11', '1......1', '1..11..1', '1..11..1', '11..1..1', '.1111.11', '........']; spr(q, L.map(z => z.replace(/1/g, 'P')), cx - 4, cy - 4, i % 4 > 1); }
+      q(17, 29, 15, 7, INK); q(18, 30, 13, 4, RED); q(19, 30, 11, 1, BONE); q(21, 33, 7, 3, INK); q(22, 33, 5, 2, ORANGE);
+      const e = i % 2; for (const [a, b, c] of [[5, 11, PLUM], [41, 9, PLUM], [23, 4, PLUM], [11, 3, GREEN], [35, 2, GREEN]]) { q(a - 1, b - 1 - e, 5, 5, INK); q(a, b - e, 3, 3, c); q(a, b - e, 1, 1, BONE); } for (const [a, w] of [[6, 5], [39, 5]]) { q(a, 20, w, 3, INK); q(a + 1, 21, 2, 1, BONE); }
+    },
+    2: (q, x, i) => {      // the size of a small cow
+      const s = [0, 1, 1, 0][i % 4]; orb(q, 24, 26 - s, 21, 18 + s, BONE, null, MIST); disc(q, 20, 20 - s, 11, 7, BONE); for (const [a, b] of [[10, 25], [15, 33], [22, 28], [30, 35], [36, 27], [17, 15], [33, 18], [26, 38], [9, 34]]) { q(a, b, 3, 2, BROWN); q(a, b, 2, 1, ORANGE); }
+      q(17, 6 - s, 15, 7, INK); q(18, 8 - s, 13, 4, WINE); q(20, 9 - s, 9, 2, BROWN); for (const [a, b] of [[14, 7], [32, 7], [18, 5], [29, 5]]) { q(a, b - s, 3, 4, INK); q(a + 1, b + 1 - s, 1, 2, BONE); }
+      for (const [a, b] of [[20, 3], [25, 1], [29, 3], [16, 2], [33, 1]]) { q(a - 1 + (i & 1), b - 1 + (i % 3 === 0 ? 1 : 0), 4, 4, INK); q(a + (i & 1), b + (i % 3 === 0 ? 1 : 0), 2, 2, GREEN); } q(8, 43, 32, 4, INK); q(10, 44, 28, 2, MOSS); for (const a of [12, 20, 29, 35]) q(a, 42, 1, 3, GREEN);
+    },
+  },
+  lamp: {
+    0: (q, x, i) => {      // cut glass, above and below
+      x.clearRect(0, 9, 48, 25); q(21, 5, 6, 17, INK); q(22, 6, 4, 16, GOLD); q(22, 6, 1, 16, BONE);
+      spire(q, 9, 9, 8, 11, BLUE, BONE, NAVY); spire(q, 39, 9, 8, 11, BLUE, BONE, NAVY); spire(q, 24, 4, 10, 16, BONE, BONE, BLUE);
+      q(2, 20, 44, 6, INK); q(3, 21, 42, 4, GOLD); q(3, 21, 42, 1, BONE); q(3, 24, 42, 1, ORANGE); for (const [a, h] of [[7, 11], [15, 15], [33, 15], [41, 11]]) gem(q, a, 26, 7, h, BLUE, BONE, NAVY); gem(q, 24, 26, 9, 20, RED, ORANGE, WINE);
+      const [a, b] = [[9, 13], [33, 31], [24, 9], [24, 32]][i % 4]; q(a - 2, b, 5, 1, BONE); q(a, b - 2, 1, 5, BONE);
+    },
+    1: (q, x, i) => { x.clearRect(0, 5, 48, 26); blaze(q, 8, 24, 5, 17, i); blaze(q, 40, 24, 5, 17, i + 1); blaze(q, 16, 23, 5, 20, i + 2); blaze(q, 32, 23, 5, 20, i + 3); blaze(q, 24, 24, 6, 23, i + 1); q(2, 24, 44, 6, INK); q(3, 25, 42, 4, GOLD); q(3, 28, 42, 1, ORANGE); for (const a of [8, 24, 40]) { q(a - 3, 23, 7, 8, INK); q(a - 2, 24, 5, 6, WINE); q(a - 1, 26, 3, 2, GOLD); } for (const [a, k] of [[12, 0], [30, 2], [36, 1]]) { const y = 33 + (i + k) % 4 * 3; q(a, y, 2, 3, ORANGE); q(a, y + 2, 2, 1, GOLD); } },      // technically still a lamp
+    2: (q, x, i) => {      // a lift motor, a counterweight, and an up arrow
+      x.clearRect(13, 8, 8, 16); x.clearRect(27, 8, 8, 16); q(4, 0, 40, 14, INK); q(5, 0, 38, 13, SLATE); q(5, 0, 38, 1, MIST); for (const [a, r] of [[13, 5], [35, 5]]) { orb(q, a, 7, r, r, GOLD, BONE, ORANGE); disc(q, a, 7, 3, 3, SLATE); disc(q, a, 7, 1, 1, BONE); const u = i % 4; q(a + [-1, 3, -1, -5][u], 7 + [-5, -1, 3, -1][u], 2, 2, BROWN); } q(18, 2, 12, 10, INK); q(19, 3, 10, 8, NIGHT); for (let k = 0; k < 4; k++) q(24 - k - 1, 4 + k, k * 2 + 2, 1, GREEN); q(23, 7, 2, 3, GREEN);
+      for (const a of [8, 39]) { q(a - 1, 12, 3, 17, INK); q(a, 12, 1, 17, BONE); } for (const a of [5, 36]) { q(a - 1, 28, 9, 14, INK); q(a, 29, 7, 12, DUSK); q(a, 29, 7, 1, BONE); q(a, 29, 1, 12, MIST); q(a, 34, 7, 1, INK); q(a, 38, 7, 1, INK); }
+      for (const a of [17, 30]) { q(a - 1, 30, 3, 5, INK); q(a, 30, 1, 4, GOLD); }
+    },
+  },
+  skeleton: {
+    0: (q, x, i, clip) => {      // a black great helm with a red plume, and plate to match
+      for (const [a, b, w, h] of [[16, -6, 20, 7], [13, -3, 14, 9], [11, 2, 10, 12], [12, 12, 7, 6]]) q(a - 1, b - 1, w + 2, h + 2, INK); for (const [a, b, w, h] of [[16, -6, 20, 7], [13, -3, 14, 9], [11, 2, 10, 12], [12, 12, 7, 6]]) q(a, b, w, h, RED); q(17, -6, 14, 1, ORANGE); q(13, -2, 3, 6, ORANGE); q(17, 2, 4, 10, WINE); q(14, 14, 4, 4, WINE);
+      q(21, -1, 33, 31, INK); q(23, -2, 29, 1, INK); q(22, 0, 31, 28, SLATE); q(23, -1, 29, 1, MIST); q(22, 1, 2, 22, DUSK); q(48, 1, 5, 27, NIGHT); q(22, 25, 31, 3, NIGHT); q(28, 10, 26, 6, INK); q(37, 0, 2, 28, GOLD); q(28, 9, 25, 1, GOLD); q(33, 12, 3, 2, RED); q(43, 12, 3, 2, RED); for (const a of [30, 34, 42, 46]) for (const b of [19, 23]) q(a, b, 2, 2, INK);
+      q(26, 34, 23, 15, INK); q(27, 35, 21, 13, SLATE); q(27, 35, 21, 1, MIST); q(27, 35, 2, 12, DUSK); q(44, 36, 4, 12, NIGHT); q(36, 36, 2, 11, GOLD); q(30, 39, 14, 2, GOLD);
+    },
+    1: (q, x, i, clip) => {      // a tall shako, a sash and far too many arrows
+      for (const [a, b, c] of [[15, 6, RED], [19, 2, BONE], [11, 11, BLUE]]) { q(a - 1, b, 6, 12, INK); q(a, b + 1, 4, 10, c); q(a, b + 5, 4, 1, INK); } q(12, 20, 10, 15, INK); q(13, 21, 8, 14, BROWN); q(13, 21, 8, 2, GOLD); q(13, 23, 2, 12, ORANGE);
+      q(24, -15, 28, 22, INK); q(25, -14, 26, 20, NAVY); q(25, -14, 3, 20, BLUE); q(46, -14, 5, 20, NIGHT); q(25, -14, 26, 3, GOLD); q(21, 5, 36, 6, INK); q(22, 6, 34, 3, NIGHT); q(22, 6, 34, 1, GOLD); q(35, -8, 9, 10, INK); q(36, -7, 7, 8, GOLD); q(38, -5, 3, 4, RED); q(36, -21, 7, 8, INK); q(37, -20, 5, 7, RED); q(37, -20, 2, 5, ORANGE);
+      for (let k = 0; k < 18; k++) { q(27 + k, 33 + k * 0.8 | 0, 5, 3, INK); } for (let k = 0; k < 18; k++) q(28 + k, 33 + k * 0.8 | 0, 3, 2, RED);
+    },
+    2: (q, x, i, clip) => {      // the head is a bomb now
+      const f = i % 2; disc(q, 38, 12, 18, 17, INK); disc(q, 38, 12, 17, 16, NIGHT); disc(q, 36, 10, 13, 12, SLATE); disc(q, 38, 13, 14, 12, NIGHT); q(26, 3, 6, 2, BONE); q(25, 5, 2, 5, BONE); q(29, 6, 2, 2, MIST);
+      for (const a of [32, 42]) { q(a, 9, 7, 8, BONE); q(a + 2, 11, 4, 5, RED); q(a + 3, 12, 2, 3, GOLD); } q(33, 20, 16, 5, BONE); for (const a of [35, 38, 41, 44, 47]) q(a, 20, 1, 5, INK); q(33, 22, 16, 1, INK);
+      q(33, -8, 11, 6, INK); q(34, -7, 9, 5, DUSK); q(34, -7, 9, 1, BONE); for (const [a, b] of [[37, -11], [35, -13], [32, -15], [28, -16], [25, -15]]) { q(a - 1, b - 1, 5, 5, INK); } for (const [a, b] of [[37, -11], [35, -13], [32, -15], [28, -16], [25, -15]]) q(a, b, 3, 3, BONE);
+      q(19 - f, -17, 8 + f * 2, 7, ORANGE); q(20, -19 - f, 5, 11 + f * 2, ORANGE); q(20, -16, 5, 5, GOLD); q(21, -15, 3, 3, BONE);
+      q(24, 47, 27, 13, INK); for (let k = 0; k < 5; k++) { q(25 + k * 5, 48, 5, 11, INK); q(25 + k * 5, 49, 4, 9, RED); q(25 + k * 5, 49, 1, 9, ORANGE); q(25 + k * 5, 52, 4, 2, GOLD); }
+    },
+  },
+  bat: {
+    0: (q, x, i, clip) => {      // goggles and a scarf: this one leads the squadron
+      q(28, 15, 21, 10, INK); q(29, 16, 19, 3, BROWN); q(29, 16, 19, 1, ORANGE); for (const a of [30, 40]) { q(a - 1, 18, 9, 8, INK); q(a, 19, 7, 6, GOLD); q(a + 1, 20, 5, 4, BLUE); q(a + 1, 20, 2, 2, BONE); }
+      q(29, 32, 19, 7, INK); q(30, 33, 17, 5, RED); q(30, 33, 17, 1, ORANGE); q(30, 36, 17, 2, WINE); const w = i % 2; for (let k = 0; k < 14; k++) { const y = 35 + Math.round(Math.sin(k * 0.6 + w * 1.6) * 2); q(29 - k, y - 1, 1, 7, INK); q(29 - k, y, 1, 5, k > 10 ? BONE : RED); if (k <= 10) q(29 - k, y + 4, 1, 1, WINE); } 
+    },
+    1: (q, x, i, clip) => {      // dressed for the third act
+      for (const s of [-1, 1]) { const m = (a, w) => (s < 0 ? 38 - a - w : 39 + a); for (const [a, b, w, h] of [[8, 9, 6, 6], [11, 4, 5, 8], [13, 0, 4, 7]]) q(m(a, w) - 1, b - 1, w + 2, h + 2, INK); for (const [a, b, w, h] of [[8, 9, 6, 6], [11, 4, 5, 8], [13, 0, 4, 7]]) { q(m(a, w), b, w, h, BONE); q(m(a, w), b + h - 2, w, 2, MIST); } }
+      disc(q, 38, 15, 12, 8, INK); disc(q, 38, 15, 11, 7, MIST); disc(q, 36, 13, 7, 4, BONE); q(26, 16, 25, 5, INK); q(27, 17, 23, 3, GOLD); q(27, 19, 23, 1, ORANGE); q(36, 9, 5, 9, INK); q(37, 9, 3, 8, GOLD);
+      for (const a of [25, 47]) for (let k = 0; k < 4; k++) { q(a, 20 + k * 5, 6, 6, INK); q(a + 1, 21 + k * 5, 4, 4, GOLD); q(a + 1, 24 + k * 5, 4, 1, ORANGE); if (k === 3) q(a + 1, 21 + k * 5, 4, 2, RED); }
+      for (const [a, b] of [[32, 36], [35, 38], [38, 39], [41, 38], [44, 36]]) { q(a - 1, b - 1, 5, 5, INK); q(a, b, 3, 3, BONE); q(a + 2, b + 2, 1, 1, MIST); }
+    },
+    2: (q, x, i, clip) => {      // top hat, collar, monocle. He insists on the title
+      for (const s of [-1, 1]) for (let k = 0; k < 12; k++) { const a = s < 0 ? 31 - k : 46 + k; const t = 22 - (k >> 1), h = 16 - k + (k >> 1); q(a, t, 1, h, INK); if (k > 0 && k < 11) { q(a, t + 1, 1, h - 2, SLATE); if (k < 4) q(a, t + 1, 1, h - 2, NIGHT); q(a, t + 1, 1, 1, MIST); } }
+      q(28, -5, 21, 21, INK); q(29, -4, 19, 19, NIGHT); q(29, -4, 4, 19, SLATE); q(30, -3, 1, 12, MIST); q(29, 8, 19, 5, RED); q(29, 8, 19, 1, ORANGE); q(24, 12, 29, 7, INK); q(23, 13, 31, 4, INK); q(24, 14, 29, 2, SLATE); q(24, 14, 29, 1, MIST);
+      q(40, 18, 9, 9, INK); q(41, 19, 7, 7, GOLD); q(42, 20, 5, 5, BLUE); q(42, 20, 2, 2, BONE); q(45, 23, 2, 2, NAVY); q(48, 25, 1, 9, GOLD); q(35, 36, 8, 6, INK); q(36, 37, 6, 4, BONE); q(38, 37, 2, 4, GOLD);
+    },
+  },
+  spider: {
+    0: (q, x, i, clip) => {      // a widow of standing: hat, veil, pearls
+      q(24, 36, 40, 6, INK); q(25, 37, 38, 4, SLATE); q(25, 37, 38, 1, BONE); q(33, 20, 23, 18, INK); q(34, 21, 21, 16, SLATE); q(34, 21, 21, 1, MIST); q(34, 21, 2, 16, DUSK); q(51, 22, 4, 15, NIGHT); q(34, 32, 21, 5, RED); q(34, 32, 21, 1, ORANGE);
+      const F = [], H = []; for (let k = 0; k < 12; k++) { F.push([54 + Math.round(Math.sin(k * 0.24) * 5), 30 - k * 2, k > 9 ? 2 : 3]); H.push([50 + Math.round(Math.sin(k * 0.24) * 14), 30 - k, 2]); } limb(q, H, WINE, RED); limb(q, F, PLUM, BONE); orb(q, 50, 32, 4, 4, RED, BONE, WINE);
+      for (let k = 0; k < 7; k++) { const b = 57 + [0, 3, 5, 5, 5, 3, 0][k]; q(30 + k * 4, b - 1, 5, 5, INK); q(31 + k * 4, b, 3, 3, BONE); q(33 + k * 4, b + 2, 1, 1, MIST); }
+    },
+    1: (q, x, i, clip) => {      // a crown up front, a spindle of silk behind
+      disc(q, 20, 40, 12, 9, INK); for (let k = -8; k < 8; k++) { const w = Math.round(11 * Math.sqrt(1 - ((k + 0.5) / 9) ** 2)) - 1; q(20 - w, 40 + k, w * 2, 1, ((k + 8) >> 1) & 1 ? BLUE : BONE); q(20 + w - 3, 40 + k, 3, 1, ((k + 8) >> 1) & 1 ? NAVY : MIST); }
+      for (const y of [29, 48]) { q(11, y - 1, 18, 5, INK); q(12, y, 16, 3, BROWN); q(12, y, 16, 1, ORANGE); } q(18, 26, 4, 4, INK); q(19, 26, 2, 4, GOLD); for (let k = 0; k < 13; k++) { const a = 9 - (k >> 2) + (k & 1), y = 46 + k; q(a - 1, y, 3, 1, INK); } for (let k = 0; k < 12; k++) q(9 - (k >> 2) + (k & 1), 46 + k, 1, 1, BONE);
+      q(31, 33, 25, 10, INK); q(32, 34, 23, 8, GOLD); q(32, 40, 23, 2, ORANGE); for (const a of [31, 41, 51]) { q(a, 25, 6, 10, INK); q(a + 1, 28, 4, 8, GOLD); q(a + 2, 26, 2, 3, BONE); } q(42, 36, 4, 3, RED); q(42, 36, 2, 1, BONE); q(35, 36, 2, 2, BLUE); q(50, 36, 2, 2, BLUE);
+    },
+    2: (q, x, i, clip) => {      // a pith helmet and stripes
+      disc(q, 24, 44, 14, 12, ORANGE); disc(q, 22, 41, 9, 7, GOLD); for (const [a, b, h] of [[13, 37, 13], [18, 33, 11], [23, 32, 9], [18, 51, 4], [24, 48, 8], [30, 46, 9]]) { q(a, b, 3, h, INK); q(a + 1, b + h, 1, 2, INK); }
+      disc(q, 44, 36, 15, 11, INK); disc(q, 44, 36, 14, 10, GOLD); disc(q, 42, 33, 9, 6, BONE); q(29, 36, 30, 4, BROWN); q(29, 36, 30, 1, WINE); q(25, 40, 38, 5, INK); q(26, 41, 36, 3, GOLD); q(26, 41, 36, 1, BONE); q(26, 43, 36, 1, ORANGE); q(42, 23, 4, 4, INK); q(43, 24, 2, 2, ORANGE); q(43, 27, 1, 8, ORANGE);
+      for (const a of [38, 48]) for (let k = 0; k < 10; k++) { const w = k < 4 ? 3 : k < 8 ? 2 : 1; q(a - 1, 60 + k, w + 2, 2, INK); q(a, 60 + k, w, 1, k > 7 ? MIST : BONE); }
+    },
+  },
+  ghost: {
+    0: (q, x, i, clip) => {      // the furniture goes first
+      const e = [0, -1, -2, -2, -1, 0, 1, 1][i % 8]; q(-13, 24 + e, 24, 21, INK); q(-12, 25 + e, 22, 19, INK); q(-9, 17 + e, 16, 14, INK); q(-8, 18 + e, 14, 13, RED); q(-8, 18 + e, 14, 2, ORANGE); for (const [a, b] of [[-6, 22], [-1, 22], [4, 22], [-4, 26], [2, 26]]) q(a, b + e, 1, 1, WINE); for (const a of [-12, 5]) { q(a, 26 + e, 5, 12, a < 0 ? RED : WINE); q(a, 26 + e, 5, 1, ORANGE); } q(-6, 31 + e, 10, 7, RED); q(-6, 31 + e, 10, 1, ORANGE); q(-12, 39 + e, 22, 1, WINE); q(-11, 41 + e, 3, 3, BROWN); q(6, 41 + e, 3, 3, BROWN);
+      const y = -13 - e; q(57, y, 16, 32, INK); q(58, y + 1, 14, 30, BROWN); q(58, y + 1, 14, 1, ORANGE); q(58, y + 1, 1, 30, ORANGE); disc(q, 65, y + 8, 6, 6, INK); disc(q, 65, y + 8, 5, 5, BONE); q(65, y + 4, 1, 5, INK); q(65, y + 8, 3, 1, INK); q(60, y + 16, 10, 13, INK); q(65, y + 16, 1, 8, GOLD); q(63 + (i >> 1) % 3, y + 23, 4, 4, GOLD);
+    },
+    1: (q, x, i, clip) => {      // the back row of the choir
+      const e = [0, -1, -2, -2, -1, 0, 1, 1][i % 8], sing = i % 4 < 2; for (const [a, b] of [[-8, 26 + e], [68, 10 - e]]) { disc(q, a + 5, b + 6, 9, 9, INK); q(a - 4, b + 6, 18, 17, INK); disc(q, a + 5, b + 6, 8, 8, BONE); q(a - 3, b + 6, 16, 13, BONE); q(a + 11, b + 6, 2, 13, GREEN); for (let k = 0; k < 4; k++) q(a - 3 + k * 4, b + 19, 3, 3, k === 3 ? GREEN : BONE); q(a + 1, b + 3, 3, 4, INK); q(a + 7, b + 3, 3, 4, INK); q(a + 3, b + 9, 5, sing ? 7 : 3, INK); q(a + 4, b + 10, 3, sing ? 3 : 1, MOSS); }
+      spr(q, NOTE, 2, -4 + e); spr(q, NOTE, 58, -10 - e); q(39, 33, 9, 8, INK); q(40, 34, 7, 6, WINE); q(41, 37, 5, 2, RED);
+    },
+    2: (q, x, i, clip) => {      // he has a key, and a suitcase, and no plans
+      const e = [0, -1, -2, -2, -1, 0, 1, 1][i % 8]; q(-10, 36 + e, 28, 24, INK); q(-9, 37 + e, 26, 22, BROWN); q(-9, 37 + e, 26, 2, ORANGE); q(-9, 55 + e, 26, 4, WINE); q(-1, 30 + e, 11, 7, INK); q(0, 31 + e, 9, 2, GOLD); q(0, 31 + e, 2, 6, GOLD); q(7, 31 + e, 2, 6, GOLD); q(2, 33 + e, 5, 3, INK); for (const a of [-6, 11]) { q(a, 37 + e, 3, 22, WINE); q(a - 1, 42 + e, 5, 4, INK); q(a, 43 + e, 3, 2, GOLD); } q(-1, 47 + e, 8, 7, RED); q(0, 48 + e, 6, 1, BONE); q(0, 50 + e, 6, 1, BONE); q(4, 41 + e, 6, 5, BLUE); q(5, 42 + e, 3, 1, BONE);
+      const g = clip === 'attack' ? [0, -9, -1, 0, 0, 0][i] || 0 : 0, y = 22 + g; disc(q, 68, y, 8, 8, INK); disc(q, 68, y, 7, 7, GOLD); disc(q, 68, y, 4, 4, INK); q(65, y - 6, 4, 1, BONE); q(66, y + 6, 5, 23, INK); q(67, y + 6, 3, 22, GOLD); q(67, y + 6, 1, 22, BONE); q(70, y + 18, 6, 10, INK); q(70, y + 19, 5, 3, GOLD); q(70, y + 24, 4, 3, GOLD); q(70, y + 21, 5, 1, ORANGE);
+    },
+  },
+});
 
 // generated by tools/gen_font.py
 const FONT_SRC = {
@@ -3161,6 +3632,7 @@ function params(it) {
   const p = Object.assign({}, D.lv[0]);
   if (it.lvl >= 1) Object.assign(p, D.lv[1]);
   if (it.lvl >= 2 && it.ch != null) Object.assign(p, D.ch[it.ch].p);
+  if (it.lvl >= 3) Object.assign(p, D.ch[it.ch].top.p);
   return p;
 }
 function itemBlocks(it) { return !!(it && ITEMS[it.t].block); }
@@ -3242,14 +3714,15 @@ function expectedRoutes(c) {
   });
 }
 // tiles an item affects (vent flame, pusher plate, coil range, wall neighbours)
+const ventDirs = (it, P) => P.cross ? [0, 1, 2, 3] : P.back ? [it.dir, (it.dir + 2) % 4] : [it.dir];
 function effectTiles(c, i, it, terr) {
   const P = params(it), x = ix(i), y = iy(i), out = [];
   if (it.t === 'icebox') {
     const [dx, dy] = DIRS[it.dir], open = (a, b) => inb(a, b) && terr[idx(a, b)] !== T_PILLAR && terr[idx(a, b)] !== T_THRONE && !itemBlocks(c.items[idx(a, b)]);
     for (let k = 1; k <= P.len && open(x + dx * k, y + dy * k); k++)
-      for (const q of P.wide ? [0, -1, 1] : [0]) if (open(x + dx * k + dy * q, y + dy * k + dx * q)) out.push(idx(x + dx * k + dy * q, y + dy * k + dx * q));
+      for (const q of P.wide > 1 ? [0, -1, 1, -2, 2] : P.wide ? [0, -1, 1] : [0]) if (open(x + dx * k + dy * q, y + dy * k + dx * q)) out.push(idx(x + dx * k + dy * q, y + dy * k + dx * q));
   } else if (it.t === 'vent') {
-    for (const d of P.back ? [it.dir, (it.dir + 2) % 4] : [it.dir]) {
+    for (const d of ventDirs(it, P)) {
       const [dx, dy] = DIRS[d];
       for (let k = 1; k <= P.len; k++) {
         const nx = x + dx * k, ny = y + dy * k;
@@ -3271,6 +3744,8 @@ function effectTiles(c, i, it, terr) {
     for (let yy = 0; yy < GH; yy++) for (let xx = 0; xx < GW; xx++) {
       if (Math.hypot(xx - x, yy - y) <= P.range + 0.01 && !(xx === x && yy === y)) out.push(idx(xx, yy));
     }
+  } else if (it.t === 'wall' && P.slitR) {
+    for (let dy = -P.slitR; dy <= P.slitR; dy++) for (let dx = -P.slitR; dx <= P.slitR; dx++) if ((dx || dy) && Math.abs(dx) + Math.abs(dy) <= P.slitR && inb(x + dx, y + dy)) out.push(idx(x + dx, y + dy));
   } else if (it.t === 'wall' && it.lvl >= 1) {
     for (const [dx, dy] of DIRS) if (inb(x + dx, y + dy)) out.push(idx(x + dx, y + dy));
   }
@@ -3427,9 +3902,14 @@ function placeItem(c, t, i, dir) {
 }
 function priceMult(c) { return (c.night < NIGHTS.length ? CHAPTERS[chapterOf(c.night)].price : BAL.endlessPrice) * (perk(c, 'trade') ? 0.85 : 1); }
 function itemCost(c, t) { return t === 'wall' && perk(c, 'bricks') ? 2 : Math.round(ITEMS[t].cost * priceMult(c)); }
-function upgradeCost(it, c) { const D = ITEMS[it.t]; return it.lvl < 2 ? Math.round(D.up[it.lvl] * (c ? priceMult(c) * (perk(c, 'stock') ? 0.75 : 1) : 1)) : null; }
+const maxLvl = t => ITEMS[t].ch[0].top ? 3 : 2;
+const itemName = it => it.lvl >= 3 ? ITEMS[it.t].ch[it.ch].top.name : it.lvl === 2 ? ITEMS[it.t].ch[it.ch].name : ITEMS[it.t].name;
+// the last upgrade is one of a kind: only one trap of each type may have it
+function topOwned(c, t) { for (const k in c.items) if (c.items[k].t === t && c.items[k].lvl >= 3) return c.items[k]; return null; }
+function upgradeCost(it, c) { const D = ITEMS[it.t]; return it.lvl < maxLvl(it.t) ? Math.round(D.up[it.lvl] * (c ? priceMult(c) * (perk(c, 'stock') ? 0.75 : 1) : 1)) : null; }
 function upgradeItem(c, i, choice) {
-  const it = c.items[i]; if (!it || it.lvl >= 2) return { ok: false, why: 'Fully upgraded.' };
+  const it = c.items[i]; if (!it || it.lvl >= maxLvl(it.t)) return { ok: false, why: 'Fully upgraded.' };
+  const own = it.lvl === 2 && topOwned(c, it.t); if (own) return { ok: false, why: 'You already own the ' + itemName(own) + '. One per trap type.' };
   const cost = upgradeCost(it, c);
   if (cost > c.gold) return { ok: false, why: 'Not enough gold.' };
   pushUndo(c);
@@ -3468,7 +3948,7 @@ function heroStats(h) {
 function createRaid(c) {
   const ch = chapterOf(c.night), terr = terrainFor(ch);
   const R = { c, ch, terr, t: 0, step: 0, hsT: -1, rng: RNG(c.seed * 7 + c.night * 1013 + 17), units: [], queue: [], nextSpawn: 0.6,
-    rt: [], plates: {}, devs: [], rubble: new Set(), known: new Set(), spotted: new Set(), igniteQ: [], fx: [],
+    rt: [], plates: {}, devs: [], rubble: new Map(), known: new Set(), spotted: new Set(), igniteQ: [], fx: [],
     combos: {}, comboCount: {}, newCombos: [], comboGold: 0, dmgCat: {}, pain: {}, kills: 0, fled: [], reached: 0,
     arrivals: [], bossHp: c.bossHp, over: false, result: null, uid: 1, log: [],
     stats: { prevented: 0, careful: 0, healed: 0, detected: 0, trapDmg: 0, monDmg: 0, bossDmg: 0, shielded: 0, dodged: 0 },
@@ -3484,9 +3964,9 @@ function createRaid(c) {
       R.rt[i].cd = it.t === 'vent' || it.t === 'icebox' ? 0.6 + (i % 4) * 0.25 : it.t === 'coil' ? 0 : 1 + (i % 3) * 0.3;
     }
     if (it.t === 'pusher') for (const j of effectTiles(c, i, it, terr)) (R.plates[j] = R.plates[j] || []).push(i);
-    if (it.t === 'wall' && P.rubble) for (const j of effectTiles(c, i, it, terr)) R.rubble.add(j);
+    if (it.t === 'wall' && P.rubble) for (const j of effectTiles(c, i, it, terr)) R.rubble.set(j, Math.max(P.rubble, R.rubble.get(j) || 0));
     if (ITEMS[it.t].monster) {
-      const n = P.pair ? 2 : 1;
+      const n = 1 + (P.pair || 0);
       for (let q = 0; q < n; q++) R.units.push(mkMon(R, i, it, q));
     }
   }
@@ -3503,13 +3983,13 @@ function mkHero(R, rec, ent, n) {
     x: ix(ent) + 0.5, y: iy(ent) + 0.5, tx: ix(ent), ty: iy(ent), ox: 0, oy: 0, hp: hp0, maxHp: hp0, atk: s.atk,
     spd: B.spd * (rec.trait === 'reckless' ? 1.15 : rec.trait === 'hardy' ? 0.9 : 1), range: B.range, cd: 0.4, cdMax: B.cd * (rec.champ === 'thorne' ? 0.5 : 1), fixT: 0, order: n,
     path: null, repath: true, st: 'walk', s: {}, face: 1, mdir: 0, flash: 0, atkAnim: 0, hurtBy: {}, lure: null, bitten: {},
-    healCd: 1.5, shieldCd: 1, flee: false, dead: false, gone: null, still: 0, ent, chuted: false, lastTile: ent, spawned: false };
+    healCd: 1.5, shieldCd: 1, flee: false, dead: false, gone: null, still: 0, ent, chuted: 0, lastTile: ent, spawned: false };
 }
 // which picture an item uses: '' new, 'L1' upgraded, '0' '1' '2' the final choice
-const lookOf = it => it.lvl >= 2 && it.ch != null ? '' + it.ch : it.lvl === 1 ? 'L1' : '';
+const lookOf = it => it.lvl >= 2 && it.ch != null ? '' + it.ch + (it.lvl >= 3 ? 'm' : '') : it.lvl === 1 ? 'L1' : '';
 function mkMon(R, i, it, q) {
   const P = params(it), hp = Math.round(P.hp * (it.t === 'slime' && perk(R.c, 'farm') ? 1.25 : 1) * (perk(R.c, 'wages') ? 1.2 : 1));
-  return { k: 'm', id: R.uid++, type: it.t, home: i, x: ix(i) + 0.5 + (q ? 0.2 : 0), y: iy(i) + 0.5, ox: 0, oy: 0,
+  return { k: 'm', id: R.uid++, type: it.t, home: i, x: ix(i) + 0.5 + (q ? 0.2 * (q % 3) : 0), y: iy(i) + 0.5 + (q > 1 ? (q % 2 ? 0.2 : -0.2) : 0), ox: 0, oy: 0,
     hp, maxHp: hp, atk: P.atk + (P.hot ? 2 : 0), spd: P.spd, range: P.range || 1.05, cd: 0.5, cdMax: P.cd, P,
     revive: (P.revive || 0) + (it.t === 'skeleton' && perk(R.c, 'bones') ? 1 : 0), reviveT: 0, v: lookOf(it), split: (P.split || 0) + (it.t === 'slime' && perk(R.c, 'farm') ? 1 : 0), child: false, hot: !!P.hot, dead: false, final: false,
     face: -1, flash: 0, atkAnim: 0, path: null, pathT: 0, target: null, armor: P.armor || 0 };
@@ -3597,6 +4077,7 @@ function hurt(R, u, amt, cat, o) {
     else if (u.s.distract > 0 && o.trap) combo = 'distract';
   }
   if (u.s.shove > 0 && hazard) amt *= BAL.shovedMult;
+  if (u.s.sour > 0) amt *= 1 + (u.s.sourAmt || 0);
   if (hazard && perk(R.c, 'jumpy')) amt *= 1.1;
   const red = counterRed(R.c, cat);
   if (red) { const b = amt; amt *= 1 - (combo ? (perk(R.c, 'theory') ? 0 : red * BAL.comboBypass) : red); R.stats.prevented += b - amt; }
@@ -3663,6 +4144,10 @@ function hurtMon(R, m, amt) {
   if (m.hp <= 0) monDie(R, m);
   return amt;
 }
+function boneBurst(R, m) {
+  addFx(R, { type: 'burst', x: m.x, y: m.y, col: ORANGE, n: 14, life: 0.6, max: 0.6, seed: R.uid++ }); addFx(R, { type: 'shake', life: 0.15, max: 0.15 });
+  for (const h of heroes(R).slice()) if (h.st !== 'throne' && Math.hypot(h.x - m.x, h.y - m.y) <= 1.8) hurt(R, h, m.P.boneBurst, 'skeleton', { hazard: true, tile: tileOf(h) });
+}
 function monDie(R, m) {
   m.dead = true; m.hp = 0; cue(R, m.type === 'slime' ? 'splat' : m.type === 'bat' ? 'squeak' : m.type === 'spider' ? 'splat' : m.type === 'ghost' ? 'boo' : 'bones', m.x);
   addFx(R, { type: 'burst', x: m.x, y: m.y, col: m.type === 'slime' ? GREEN : BONE, n: 6, life: 0.5, max: 0.5, seed: R.uid++ });
@@ -3671,16 +4156,17 @@ function monDie(R, m) {
     if (hasCounter(R.c, 'skeleton') && perk(R.c, 'bones')) m.revive--;   // the hammer costs one life
     if (hasCounter(R.c, 'skeleton') && !perk(R.c, 'bones') || m.revive <= 0) {
       m.final = true; floatText(R, m.x, m.y - 0.8, 'SMASHED', MIST);
-      if (m.P.boneBurst) {
-        addFx(R, { type: 'burst', x: m.x, y: m.y, col: ORANGE, n: 14, life: 0.6, max: 0.6, seed: R.uid++ }); addFx(R, { type: 'shake', life: 0.15, max: 0.15 });
-        for (const h of heroes(R).slice()) if (h.st !== 'throne' && Math.hypot(h.x - m.x, h.y - m.y) <= 1.8) hurt(R, h, m.P.boneBurst, 'skeleton', { hazard: true, tile: tileOf(h) });
-      }
+      if (m.P.boneBurst) boneBurst(R, m);
     }
-    else { m.revive--; m.reviveT = 3; }
+    else { m.revive--; m.reviveT = 3; if (m.P.burstAll) boneBurst(R, m); }
     return;
   }
-  if (m.P.haunt && !m.haunted) { m.haunted = true; m.reviveT = 5; return; }
+  if (m.P.haunt && (m.haunted || 0) < m.P.haunt) { m.haunted = (m.haunted || 0) + 1; m.reviveT = m.P.hauntT || 5; return; }
   m.final = true;
+  if (m.P.erupt && !m.child) {
+    cue(R, 'blast', m.x); addFx(R, { type: 'burst', x: m.x, y: m.y, col: ORANGE, n: 16, life: 0.7, max: 0.7, seed: R.uid++ }); addFx(R, { type: 'shake', life: 0.15, max: 0.15 });
+    for (const h of heroes(R).slice()) if (h.st !== 'throne' && Math.hypot(h.x - m.x, h.y - m.y) <= 2.2) { hurt(R, h, m.P.erupt, 'fire', { hazard: true, tile: tileOf(h) }); if (!h.dead) h.s.burn = BAL.burnTime; }
+  }
   if (m.type === 'slime' && !m.child) {
     if (hasCounter(R.c, 'slime')) { floatText(R, m.x, m.y - 0.8, 'SALTED', MIST); return; }
     for (let q = 0; q < m.split; q++) {
@@ -3713,7 +4199,7 @@ function heroSpeed(R, h) {
   if (it && it.t === 'oil') slow = Math.max(slow, params(it).slow);
   if (it && it.t === 'water') slow = Math.max(slow, params(it).wetSlow || 0);
   if (h.s.slow > 0) slow = Math.max(slow, h.s.slowAmt || 0.4);
-  if (R.rubble.has(i)) slow = Math.max(slow, 0.3);
+  if (R.rubble.has(i)) slow = Math.max(slow, R.rubble.get(i));
   return h.spd * (1 - slow);
 }
 function atkRate(R, h) {
@@ -3750,7 +4236,7 @@ function heroPath(R, h) {
 function updHero(R, h, dt) {
   const s = h.s;
   // statuses
-  for (const k of ['shove', 'distract', 'weak', 'slow', 'numb', 'stun', 'wet', 'frozen', 'thaw']) if (s[k] > 0) s[k] -= dt;
+  for (const k of ['sour', 'shove', 'distract', 'weak', 'slow', 'numb', 'stun', 'wet', 'frozen', 'thaw']) if (s[k] > 0) s[k] -= dt;
   if (s.wet <= 0) s.chill = 0;
   if (s.burn > 0 && perk(R.c, 'contagion')) {
     const [hx, hy, har] = upos(h);
@@ -3762,12 +4248,12 @@ function updHero(R, h, dt) {
   if (h.fixT > 0) h.fixT -= dt;
   if (s.trap > 0) {
     s.trap -= dt;
-    if (s.pitDps) { s.pitTick = (s.pitTick || 0) - dt; if (s.pitTick <= 0) { s.pitTick = 0.5; hurt(R, h, s.pitDps * 0.5, s.web != null ? 'web' : 'pit', { hazard: true, quiet: true }); if (h.dead) return; } }
+    if (s.pitDps) { s.pitTick = (s.pitTick || 0) - dt; if (s.pitTick <= 0) { s.pitTick = 0.5; hurt(R, h, s.pitDps * 0.5, s.web != null ? 'web' : s.hurtCat || 'pit', { hazard: true, quiet: true }); if (h.dead) return; } }
     if (s.trap <= 0) {
       if (s.pit != null) {
         const p = R.c.items[s.pit]; R.rt[s.pit].occ--; s.pit = null;
-        if (p && params(p).chute && !h.chuted && !h.flee) {       // out through the bottom, back to the front door
-          h.chuted = true; h.tx = ix(h.ent); h.ty = iy(h.ent); h.x = h.tx + 0.5; h.y = h.ty + 0.5; h.ox = h.oy = 0; h.lure = null; h.path = null; h.lastTile = h.ent;
+        if (p && params(p).chute && (h.chuted || 0) < params(p).chute && !h.flee) {       // out through the bottom, back to the front door
+          h.chuted = (h.chuted || 0) + 1; h.tx = ix(h.ent); h.ty = iy(h.ent); h.x = h.tx + 0.5; h.y = h.ty + 0.5; h.ox = h.oy = 0; h.lure = null; h.path = null; h.lastTile = h.ent;
           cue(R, 'door', h.x); floatText(R, h.x, h.y - 0.9, 'AGAIN?', BONE); logMsg(R, h.name + ' is back at the front door.', MIST);
         }
       }
@@ -3866,7 +4352,7 @@ function checkLure(R, h) {
     if (it.t !== 'chest' || h.bitten[i]) continue;
     const P = params(it);
     if (!loves && !P.gilded) continue;
-    const range = P.gilded && !loves ? 4 : BAL.chestLure;
+    const range = P.lure || (P.gilded && !loves ? 4 : BAL.chestLure);
     if (Math.abs(ix(i) - h.tx) + Math.abs(iy(i) - h.ty) > range) continue;
     const p = findPath(idx(h.tx, h.ty), j => j === i, j => walkableBasic(R.terr, R.c.items, j) ? 1 : Infinity);
     if (p && p.length <= range) { h.lure = i; return; }
@@ -3876,7 +4362,7 @@ function canDetect(R, h) { return (HEROES[h.cls].detect || h.champ === 'vessa' |
 function isTrapTile(R, i) {
   const it = R.c.items[i];
   if (R.plates[i]) return true;
-  return !!(it && (it.t === 'spikes' || it.t === 'pit' || it.t === 'web' || (it.t === 'spores' && !R.rt[i].burnt) || (it.t === 'lamp' && !R.rt[i].fell)));
+  return !!(it && ((it.t === 'spikes' && !params(it).mat) || it.t === 'pit' || it.t === 'web' || (it.t === 'spores' && !R.rt[i].burnt) || (it.t === 'lamp' && !R.rt[i].fell)));
 }
 function detect(R, h) {
   if (!canDetect(R, h)) return;
@@ -3907,11 +4393,12 @@ function enterTile(R, h, i, viaShove) {
     const nx = ix(i) + dx, ny = iy(i) + dy, k = inb(nx, ny) ? R.c.items[idx(nx, ny)] : null;
     if (k && k.t === 'keg' && !R.rt[idx(nx, ny)].burnt && (params(k).trip || h.s.burn > 0)) { if (params(k).trip) cue(R, 'snip', h.x); ignite(R, idx(nx, ny)); }
   }
+  jabSides(R, h, i); if (h.dead || h.gone) return;
   const it = R.c.items[i], rt = R.rt[i];
   if (it) {
     const P = params(it);
     const alert = h.trait !== 'reckless' && !(h.s.distract > 0);
-    const careful = alert && R.spotted.has(i) ? BAL.carefulMult : alert && R.c.mem.tiles[i] ? BAL.memCareful : 0;
+    const careful = P.mat ? 0 : alert && R.spotted.has(i) ? BAL.carefulMult : alert && R.c.mem.tiles[i] ? BAL.memCareful : 0;
     if (h.champ === 'garrow' && R.garrow > 0 && !rt.disarmed && (it.t === 'spikes' || it.t === 'pit' || it.t === 'chest')) {
       rt.disarmed = true; R.garrow--; cue(R, 'snip', h.x); floatText(R, h.x, h.y - 1, 'DISARMED', BONE); logMsg(R, 'Sir Garrow disarms the ' + ITEMS[it.t].name.toLowerCase() + '.', BONE);
     } else if (HEROES[h.cls].fix && !(h.fixT > 0) && !rt.disarmed && !rt.burnt && !rt.fell && rt.cd <= 0 && !viaShove && !(h.s.distract > 0) && FIXABLE[it.t]) {
@@ -3924,9 +4411,10 @@ function enterTile(R, h, i, viaShove) {
             if (careful === BAL.carefulMult && !viaShove && R.rng() < BAL.carefulDodge) { floatText(R, h.x, h.y - 0.8, 'DUCK', BONE); R.stats.dodged++; break; }
             rt.cd = P.rearm; rt.held = h.id;
             let hold = P.hold; if (careful && !(h.s.shove > 0)) hold *= careful;
-            h.s.trap = hold; h.s.web = i; h.s.pitDps = P.webDps || 0; h.path = null; h.repath = true;
+            h.s.trap = hold; h.s.web = i; h.s.pitDps = P.webDps || 0; if (P.wrap) { h.s.sour = hold; h.s.sourAmt = P.wrap; } h.path = null; h.repath = true;
             R.pain[i] = (R.pain[i] || 0) + hold * 2; R.known.add(i);
             cue(R, 'web', h.x); floatText(R, h.x, h.y - 1, 'STUCK', MIST);
+            if (P.strike) R.igniteQ.push({ i, t: P.strike });
           }
           break;
         case 'spores':
@@ -3941,14 +4429,18 @@ function enterTile(R, h, i, viaShove) {
           if (!(h.s.wet > 0)) cue(R, 'splash', h.x);
           h.s.wet = BAL.wetTime; h.s.chill = P.chill || 0;
           if (h.s.burn > 0) { h.s.burn = 0; cue(R, 'hiss', h.x); floatText(R, h.x, h.y - 0.8, 'HISS', BLUE); }
-          if (P.eels && !(h.eelT > R.t)) { h.eelT = R.t + 1; cue(R, 'zap', h.x); hurt(R, h, P.eels, 'shock', { trap: true, tile: i }); }
+          if (P.ice && !(h.iced && h.iced[i])) { (h.iced = h.iced || {})[i] = 1; hurt(R, h, P.ice, 'cold', { trap: true, tile: i }); if (!h.dead) freeze(R, h, 3); }
+          if (P.eels && !(h.eelT > R.t)) {
+            const near = P.eelAll ? waterRegion(R, i) : null, all = near ? heroes(R).filter(o => o === h || (o.st !== 'throne' && near.has(tileOf(o)) && !(o.eelT > R.t))) : [h];
+            cue(R, 'zap', h.x); for (const o of all) { o.eelT = R.t + 1; hurt(R, o, P.eels, 'shock', { trap: true, tile: i }); }
+          }
           break;
         case 'oil':
           if (P.glue && !rt.burnt && !(h.glued && h.glued[i])) {
-            (h.glued = h.glued || {})[i] = 1; h.s.trap = P.glue * (careful && !(h.s.shove > 0) ? careful : 1); h.path = null; h.repath = true;
+            (h.glued = h.glued || {})[i] = 1; h.s.trap = P.glue * (careful && !(h.s.shove > 0) ? careful : 1); h.s.pitDps = P.squeeze || 0; h.s.hurtCat = 'pit'; h.path = null; h.repath = true;
             R.pain[i] = (R.pain[i] || 0) + 4; R.known.add(i); cue(R, 'web', h.x); floatText(R, h.x, h.y - 1, 'STUCK', MIST); break;
           }
-          if (P.slick && !viaShove && h.mdir >= 0) { cue(R, 'slip', h.x); floatText(R, h.x, h.y - 0.8, 'SLIP', BONE); shove(R, h, h.mdir, 1, null); return; }
+          if (P.slick && !viaShove && h.mdir >= 0) { cue(R, 'slip', h.x); floatText(R, h.x, h.y - 0.8, 'SLIP', BONE); { const x0 = h.tx, y0 = h.ty; shove(R, h, h.mdir, P.slick, null); if (P.spill && !h.dead && !h.gone && h.st !== 'throne' && (h.tx !== x0 || h.ty !== y0)) hurt(R, h, P.spill / BAL.shovedMult, 'push', { hazard: true, tile: i }); } return; }
           break;
         case 'spikes':
           if (rt.cd <= 0) {
@@ -3966,7 +4458,7 @@ function enterTile(R, h, i, viaShove) {
             let hold = P.hold;
             if (careful && !(h.s.shove > 0)) hold *= careful;
             if (hasCounter(R.c, 'pit')) hold = h.s.shove > 0 ? 2 : 1;   // combos partly bypass ropes
-            h.s.trap = hold; h.s.pitDps = P.pitDps || 0;
+            h.s.trap = hold; h.s.pitDps = P.pitDps || 0; h.s.hurtCat = 'pit';
             R.pain[i] = (R.pain[i] || 0) + hold * 2;
             hurt(R, h, P.fall, 'pit', { trap: true, tile: i });
           }
@@ -3978,9 +4470,14 @@ function enterTile(R, h, i, viaShove) {
             hurt(R, h, P.bite, 'chest', { trap: true, tile: i, careful });
             if (!h.dead) {
               h.s.distract = P.distract * (sus ? 0.5 : 1);
-              if (P.hold) { h.s.trap = P.hold; h.path = null; }
+              if (P.hold) { h.s.trap = P.hold; h.s.pitDps = P.chew || 0; h.s.hurtCat = 'chest'; h.path = null; }
               if (P.burst) h.s.burn = BAL.burnTime;
               floatText(R, h.x, h.y - 1.1, '?', BONE);
+            }
+            if (P.show) {      // the grand finale
+              cue(R, 'blast', ix(i)); addFx(R, { type: 'shake', life: 0.2, max: 0.2 });
+              for (const [a, b, col] of [[0, 0, GOLD], [-1, -1, BLUE], [1, -1, RED], [-1, 1, GREEN], [1, 1, ORANGE]]) addFx(R, { type: 'burst', x: ix(i) + 0.5 + a, y: iy(i) + 0.3 + b * 0.8, col, n: 12, life: 0.7, max: 0.7, seed: R.uid++ });
+              for (const o of heroes(R).slice()) if (o.st !== 'throne' && Math.hypot(o.x - ix(i) - 0.5, o.y - iy(i) - 0.5) <= 2.3) { hurt(R, o, P.show, 'fire', { hazard: true, tile: i }); if (!o.dead) o.s.burn = BAL.burnTime; }
             }
             if (P.burst) { addFx(R, { type: 'flame', i, life: 0.5, max: 0.5 }); for (const [dx, dy] of DIRS) if (inb(ix(i) + dx, iy(i) + dy)) R.igniteQ.push({ i: idx(ix(i) + dx, iy(i) + dy), t: 0.15 }); }
           } else { h.bitten[i] = 1; h.lure = null; }
@@ -4015,7 +4512,7 @@ function sporePuff(R, i, P) {
   if (P.haze) { rt.haze = P.haze; rt.hazeT = 0; }
   for (const j of T) {
     addFx(R, { type: 'cloud', i: j, life: 0.9, max: 0.9 });
-    for (const h of heroesOn(R, j)) { n++; R.pain[j] = (R.pain[j] || 0) + 3; poison(R, h, P.poison, P.poisonT, 'poison'); if (P.dizzy && !h.dead) { h.s.distract = Math.max(h.s.distract || 0, P.dizzy); floatText(R, h.x, h.y - 1.1, '?', BONE); } }
+    for (const h of heroesOn(R, j)) { n++; R.pain[j] = (R.pain[j] || 0) + 3; poison(R, h, P.poison, P.poisonT, 'poison'); if (P.daft && !h.dead) h.s.weak = Math.max(h.s.weak || 0, P.daft); if (P.dizzy && !h.dead) { h.s.distract = Math.max(h.s.distract || 0, P.dizzy); floatText(R, h.x, h.y - 1.1, '?', BONE); } }
   }
   return n;
 }
@@ -4041,9 +4538,10 @@ function iceFire(R, i, it, P) {
       else { h.s.slow = Math.max(h.s.slow || 0, P.chillT); h.s.slowAmt = 0.4; if (P.freeze) freeze(R, h, P.freeze); }
     }
   }
-  if (P.icicle && first && !first.dead) { addFx(R, { type: 'bolt', x1: ix(i) + 0.5, y1: iy(i) + 0.5, x2: first.x, y2: first.y, col: BLUE, life: 0.12, max: 0.12 }); hurt(R, first, P.icicle, 'cold', { trap: true, tile: tileOf(first) }); }
+  if (P.icicleAll) for (const h of heroes(R).filter(h => h.st !== 'throne' && T.includes(tileOf(h)))) { addFx(R, { type: 'bolt', x1: ix(i) + 0.5, y1: iy(i) + 0.5, x2: h.x, y2: h.y, col: BLUE, life: 0.12, max: 0.12 }); hurt(R, h, P.icicle, 'cold', { trap: true, tile: tileOf(h) }); }
+  else if (P.icicle && first && !first.dead) { addFx(R, { type: 'bolt', x1: ix(i) + 0.5, y1: iy(i) + 0.5, x2: first.x, y2: first.y, col: BLUE, life: 0.12, max: 0.12 }); hurt(R, first, P.icicle, 'cold', { trap: true, tile: tileOf(first) }); }
 }
-const lampHeroes = (R, i) => heroes(R).filter(h => h.st !== 'throne' && Math.max(Math.abs(Math.floor(h.x) - ix(i)), Math.abs(Math.floor(h.y) - iy(i))) <= 1);
+const lampHeroes = (R, i) => { const r = params(R.c.items[i]).r || 1; return heroes(R).filter(h => h.st !== 'throne' && Math.max(Math.abs(Math.floor(h.x) - ix(i)), Math.abs(Math.floor(h.y) - iy(i))) <= r); };
 function dropLamp(R, i, careful) {
   const it = R.c.items[i], rt = R.rt[i], P = params(it); if (rt.fell || rt.disarmed) return 0;
   rt.fell = true; rt.fallT = 0.3; rt.winchT = P.winch || 0;
@@ -4053,13 +4551,19 @@ function dropLamp(R, i, careful) {
   const hs = lampHeroes(R, i);
   for (const h of hs) {
     const under = tileOf(h) === i;
-    hurt(R, h, P.dmg * (under ? 1 : 0.5), 'drop', { trap: true, tile: i, careful: under ? careful : 0 });
+    hurt(R, h, P.dmg * (under || P.full ? 1 : 0.5), 'drop', { trap: true, tile: i, careful: under ? careful : 0 });
     if (h.dead || h.gone) continue;
     if (P.bleed) { h.s.bleed = 4; h.s.bleedDps = P.bleed; }
     if (P.lampFire && !(h.s.wet > 0)) h.s.burn = BAL.burnTime;
   }
+  if (P.pour) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (inb(ix(i) + dx, iy(i) + dy)) burnFloor(R, idx(ix(i) + dx, iy(i) + dy), P.pour);
   for (const [dx, dy] of DIRS) if (inb(ix(i) + dx, iy(i) + dy)) R.igniteQ.push({ i: idx(ix(i) + dx, iy(i) + dy), t: 0.15 });   // its candles roll away
   return hs.length;
+}
+function jabSides(R, h, i) {   // stepping onto a tile next to side spikes
+  for (const [dx, dy] of DIRS) { const x = ix(i) + dx, y = iy(i) + dy; if (!inb(x, y)) continue;
+    const j = idx(x, y), it = R.c.items[j]; if (!it || it.t !== 'spikes' || it.lvl < 3 || R.rt[j].disarmed || h.dead || h.gone) continue;
+    const P = params(it); if (P.side) { rt_open(R, j); cue(R, 'spikes', h.x); hurt(R, h, P.side, 'spikes', { trap: true, tile: i }); } }
 }
 function lavaLand(R, h, i) {
   cue(R, 'ignite', h.x);
@@ -4143,28 +4647,38 @@ function updateDevice(R, i, dt) {
     if (shootSlits(R, i, it, P)) rt.echo = echo;
   }
 }
+function burnFloor(R, i, t) {      // fire on the bare floor; anything that burns catches
+  const it = R.c.items[i]; if (it && it.t === 'water' || !walkableBasic(R.terr, R.c.items, i) || R.terr[i] === T_THRONE || R.terr[i] === T_DOOR) return;
+  if (it && FLAMMABLE[it.t] && !R.rt[i].burnt) { ignite(R, i); return; }
+  const rt = R.rt[i]; if (!(rt.fire > 0)) { rt.fireTick = 0.3; rt.fkey = 'grease'; } rt.fire = Math.max(rt.fire || 0, t);
+}
 function shootSlits(R, i, it, P) {
   let n = 0;
   for (const j of effectTiles(R.c, i, it, R.terr)) for (const h of heroesOn(R, j)) {
     addFx(R, { type: 'bolt', x1: ix(i) + 0.5, y1: iy(i) + 0.5, x2: h.x, y2: h.y, col: P.fireArrow ? ORANGE : BONE, life: 0.1, max: 0.1 });
     hurt(R, h, P.slit, 'wall', { trap: true, tile: j }); n++;
     if (P.fireArrow && !h.dead && !(h.s.wet > 0)) h.s.burn = BAL.burnTime;
+    if (P.pour) burnFloor(R, j, P.pour);
   }
   return n;
 }
 function ventFire(R, i, it, P) {
   cue(R, 'vent', ix(i));
   rt_open(R, i);
+  const blown = [];
   for (const j of effectTiles(R.c, i, it, R.terr)) {
     addFx(R, { type: 'flame', i: j, life: 0.35, max: 0.35 });
     const w = R.c.items[j];
     if (w && w.t === 'water') { cue(R, 'hiss', ix(j)); floatText(R, ix(j) + 0.5, iy(j), 'HISS', BLUE); continue; }   // each flame already stops at water
-    for (const h of heroesOn(R, j)) { hurt(R, h, P.dmg, 'fire', { trap: true, tile: j }); if (P.sear && !h.dead) h.s.burn = BAL.burnTime; }
+    for (const h of heroesOn(R, j)) { hurt(R, h, P.dmg, 'fire', { trap: true, tile: j }); if (P.gust) blown.push(h); if (P.sear && !h.dead) h.s.burn = BAL.burnTime; }
     for (const m of R.units) if (m.k === 'm' && !m.dead && m.type === 'slime' && !m.hot && tileOf(m) === j) makeHot(R, m);
     if (w && FLAMMABLE[w.t]) ignite(R, j);
   }
+  for (const h of blown) if (!h.dead && !h.gone && h.st !== 'throne') {   // away from the nozzle that blew
+    const along = (h.x - ix(i) - 0.5) * DIRS[it.dir][0] + (h.y - iy(i) - 0.5) * DIRS[it.dir][1]; shove(R, h, along >= 0 ? it.dir : (it.dir + 2) % 4, P.gust, 0);
+  }
   const L = new Set(effectTiles(R.c, i, it, R.terr));
-  for (const d of P.back ? [it.dir, (it.dir + 2) % 4] : [it.dir]) {     // a keg at the end of a flame catches
+  for (const d of ventDirs(it, P)) {     // a keg at the end of a flame catches
     const [dx, dy] = DIRS[d]; let k = 1; while (k <= P.len && L.has(idx(ix(i) + dx * k, iy(i) + dy * k)) && inb(ix(i) + dx * k, iy(i) + dy * k)) k++;
     const nx = ix(i) + dx * k, ny = iy(i) + dy * k; if (k > P.len || !inb(nx, ny)) continue;
     const b = R.c.items[idx(nx, ny)]; if (b && b.t === 'keg') ignite(R, idx(nx, ny));
@@ -4185,15 +4699,19 @@ function coilFire(R, i, P) {
     combo = 'livewire'; mult = BAL.liveMult * (params(wt).brine || 1);
   } else if (best.s.wet > 0) combo = 'damp';
   if (P.storm) for (const h of heroes(R)) if (h.st !== 'throne' && !targets.includes(h) && Math.hypot(h.x - cx, h.y - cy) <= P.range + 0.5) targets.push(h);
-  if (P.arc) {
+  if (P.chain) for (let k = 0; k < targets.length; k++) for (const h of heroes(R)) if (h.st !== 'throne' && !targets.includes(h) && Math.hypot(h.x - targets[k].x, h.y - targets[k].y) <= 2.5) targets.push(h);
+  if (P.arc && !P.chain) {
     let s2 = null, d2 = 2.01;
     for (const h of heroes(R)) { if (targets.includes(h) || h.st === 'throne') continue; const d = Math.hypot(h.x - best.x, h.y - best.y); if (d <= d2) { d2 = d; s2 = h; } }
     if (s2) targets.push(s2);
   }
+  const rested = P.store && R.t - (R.rt[i].zapT == null ? -9 : R.rt[i].zapT) >= 5; if (P.store) R.rt[i].zapT = R.t;
+  if (rested) { mult *= P.store; floatText(R, cx, cy - 1, 'CHARGED', GOLD); }
   for (const h of targets) {
     addFx(R, { type: 'bolt', x1: cx, y1: cy - 0.4, x2: h.x, y2: h.y, col: BLUE, life: 0.2, max: 0.2, zig: 1 });
     hurt(R, h, P.dmg * mult * (combo === 'damp' ? BAL.dampMult : 1), 'shock', { trap: true, tile: tileOf(h), combo, quiet: combo && h !== targets[0] });
-    if (P.stun && !h.dead) h.s.stun = 1;
+    if (P.stun && !h.dead) h.s.stun = P.stun;
+    if (P.mag && !h.dead) { h.s.slow = Math.max(h.s.slow || 0, P.stun + 2); h.s.slowAmt = Math.max(h.s.slowAmt || 0, P.mag); }
   }
   return true;
 }
@@ -4231,8 +4749,13 @@ function ignite(R, i, from) {
     const hs = heroesOn(R, i);
     fireCombo(R, 'grease', hs[0] || { x: ix(i) + 0.5, y: iy(i) + 0.5 });
   } else { // web: flares and is gone
+    if (P.regrow) rt.refillT = P.regrow;
     rt.fire = BAL.webBurn; rt.fkey = 'kindling'; rt.held = null;
     addFx(R, { type: 'flame', i, life: 0.4, max: 0.4 });
+    if (P.flareR) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {      // the whole corner goes up
+      const x = ix(i) + dx, y = iy(i) + dy; if ((!dx && !dy) || !inb(x, y) || !walkableBasic(R.terr, R.c.items, idx(x, y))) continue;
+      addFx(R, { type: 'flame', i: idx(x, y), life: 0.45, max: 0.45 }); for (const h of heroesOn(R, idx(x, y))) { hurt(R, h, P.flare, 'fire', { hazard: true, tile: i }); if (!h.dead) h.s.burn = BAL.burnTime; }
+    }
     for (const h of heroesOn(R, i)) {
       const caught = h.s.web === i && h.s.trap > 0;
       if (caught) { h.s.trap = 0.01; }
@@ -4247,7 +4770,7 @@ function ignite(R, i, from) {
 }
 function explode(R, i) {
   const it = R.c.items[i], rt = R.rt[i], P = params(it), x = ix(i), y = iy(i);
-  rt.boomed = true;
+  rt.boomed = true; if (P.refill) rt.refillT = P.refill;
   addFx(R, { type: 'boom', i, r: P.r, life: 0.45, max: 0.45 });
   addFx(R, { type: 'shake', life: 0.25, max: 0.25 });
   const hit = heroes(R).filter(h => h.st !== 'throne' && Math.max(Math.abs(h.tx - x), Math.abs(h.ty - y)) <= P.r);
@@ -4276,6 +4799,7 @@ function updateFire(R, dt) {
     const rt = R.rt[i];
     if (rt.fuse > 0) { rt.fuse -= dt; if (rt.fuse <= 0) explode(R, i); }
     if (rt.fallT > 0) rt.fallT -= dt;
+    if (rt.refillT > 0) { rt.refillT -= dt; if (rt.refillT <= 0) { rt.burnt = rt.boomed = rt.chain = false; rt.fuse = 0; cue(R, 'winch', ix(i)); floatText(R, ix(i) + 0.5, iy(i), R.c.items[i].t === 'web' ? 'AGAIN' : 'REFILL', BONE); } }
     if (rt.winchT > 0) { rt.winchT -= dt; if (rt.winchT <= 0) { rt.fell = false; cue(R, 'winch', ix(i)); floatText(R, ix(i) + 0.5, iy(i), 'UP', BONE); } }
     if (rt.haze > 0) {
       rt.haze -= dt; rt.hazeT -= dt;
@@ -4284,8 +4808,8 @@ function updateFire(R, dt) {
     if (!(rt.fire > 0)) continue;
     rt.fire -= dt; rt.fireTick -= dt;
     if (rt.fireTick <= 0) {
-      rt.fireTick = 0.5;
-      for (const h of heroesOn(R, i)) { hurt(R, h, BAL.groundFireDps * 0.5, 'fire', { hazard: true, tile: i, combo: rt.fkey || 'grease', quiet: true }); if (!h.dead) h.s.burn = BAL.burnTime; }
+      rt.fireTick = 0.5; const it2 = R.c.items[i];
+      for (const h of heroesOn(R, i)) { hurt(R, h, BAL.groundFireDps * 0.5 * (it2 && it2.t === 'oil' && params(it2).heat || 1), 'fire', { hazard: true, tile: i, combo: rt.fkey || 'grease', quiet: true }); if (!h.dead) h.s.burn = BAL.burnTime; }
       for (const m of R.units) if (m.k === 'm' && !m.dead && m.type === 'slime' && !m.hot && tileOf(m) === i) makeHot(R, m);
     }
   }
@@ -4362,27 +4886,30 @@ function monAttack(R, m, h) {
   m.atkAnim = 0.2;
   let d = m.atk * (perk(R.c, 'teeth') ? 1.25 : 1), combo = null;
   const first = !(m.bit && m.bit[h.id]); (m.bit = m.bit || {})[h.id] = 1;
+  const king = R.units.find(o => o !== m && o.k === 'm' && !o.dead && !o.child && o.P.royal && Math.hypot(o.x - m.x, o.y - m.y) <= 2.5); if (king) d *= 1 + king.P.royal;   // showing off for the king
   if (m.P.ambush && first) { d += m.P.ambush; floatText(R, h.x, h.y - 1.2, 'POUNCE', BONE); }
   if (h.s.trap > 0 || h.s.stun > 0 || h.s.frozen > 0) { d *= 2; combo = 'down:' + m.type; }
   if (m.P.range > 1.5) addFx(R, { type: 'bolt', x1: m.x, y1: m.y, x2: h.x, y2: h.y, col: m.P.venom ? GREEN : BONE, life: 0.12, max: 0.12 });
   if (m.type === 'spider' || m.type === 'ghost') cue(R, m.type === 'spider' ? 'spit' : 'boo', m.x);
   hurt(R, h, d, m.type, { combo });
   if (m.P.vampire) {
-    m.hp = Math.min(m.maxHp, m.hp + 7);
-    if ((R.sipped || 0) < 15 && R.bossHp > 0 && R.bossHp < BAL.bossHp) { R.sipped = (R.sipped || 0) + 1; R.bossHp = Math.min(BAL.bossHp, R.bossHp + 1); floatText(R, m.x, m.y - 1, '+1', GREEN); }
+    m.hp = Math.min(m.maxHp, m.hp + (m.P.sip || 7));
+    if ((R.sipped || 0) < (m.P.sipMax || 15) && R.bossHp > 0 && R.bossHp < BAL.bossHp) { R.sipped = (R.sipped || 0) + m.P.vampire; R.bossHp = Math.min(BAL.bossHp, R.bossHp + m.P.vampire); floatText(R, m.x, m.y - 1, '+' + m.P.vampire, GREEN); }
   }
   if (perk(R.c, 'snack') && !h.dead && !m.dead) m.hp = Math.min(m.maxHp, m.hp + 2);
   if (h.dead) { if (perk(R.c, 'snack') && !m.dead && m.hp < m.maxHp) { m.hp = m.maxHp; floatText(R, m.x, m.y - 1, 'FED', GREEN); } return; }
   if (m.hot) h.s.burn = BAL.burnTime;
   if (m.P.sticky) { h.s.slow = 2; h.s.slowAmt = m.P.sticky; }
   if (m.P.venom) poison(R, h, m.P.venom, BAL.poisonTime, 'spider');
-  if (m.P.snare && first && !(h.s.trap > 0)) { h.s.trap = m.P.snare; h.s.web = tileOf(h); h.s.pitDps = 0; h.path = null; h.repath = true; cue(R, 'web', h.x); floatText(R, h.x, h.y - 1, 'STUCK', MIST); }
+  if (m.P.snare && (first || m.P.snareAll) && !(h.s.trap > 0)) { h.s.trap = m.P.snare; h.s.web = tileOf(h); h.s.pitDps = 0; h.path = null; h.repath = true; cue(R, 'web', h.x); floatText(R, h.x, h.y - 1, 'STUCK', MIST); }
+  if (m.P.sour) { if (!(h.s.sour > 0)) floatText(R, h.x, h.y - 1.2, 'SOUR', GOLD); h.s.sour = 5; h.s.sourAmt = m.P.sour; }
   if (m.P.scare) { h.s.slow = Math.max(h.s.slow || 0, BAL.scareTime); h.s.slowAmt = Math.max(h.s.slowAmt || 0, m.P.scare); }
-  if (m.P.wail) for (const o of heroes(R)) if (o.st !== 'throne' && Math.hypot(o.x - m.x, o.y - m.y) <= 2) { o.s.weak = Math.max(o.s.weak || 0, m.P.wail); if (m.P.wailDmg && o !== h) hurt(R, o, m.P.wailDmg, m.type, {}); }
+  if (m.P.wail) for (const o of heroes(R)) if (o.st !== 'throne' && Math.hypot(o.x - m.x, o.y - m.y) <= (m.P.wailR || 2)) { o.s.weak = Math.max(o.s.weak || 0, m.P.wail); if (m.P.wailDmg && o !== h) hurt(R, o, m.P.wailDmg, m.type, {}); }
   if (m.P.fling && !(h.s.trap > 0)) {
     const dx = h.x - m.x, dy = h.y - m.y;
     shove(R, h, Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 0 : 2) : (dy >= 0 ? 1 : 3), m.P.fling, 0);
   }
+  if (m.P.note) for (const o of heroes(R).slice()) if (o !== h && o.st !== 'throne' && Math.hypot(o.x - m.x, o.y - m.y) <= 2.5) { hurt(R, o, m.P.note, m.type, {}); if (!o.dead) o.s.distract = Math.max(o.s.distract || 0, m.P.screech); }
   if (m.P.screech) h.s.distract = Math.max(h.s.distract || 0, m.P.screech);
 }
 
@@ -4961,7 +5488,7 @@ function tapeHeat(T, t, i) {   // damage per tile up to time t, for one hero or 
 function planItems(items) { return Object.keys(items).map(k => { const it = items[k]; return [+k, it.t, it.lvl, it.ch == null ? -1 : it.ch, it.dir || 0]; }); }
 function planOk(p) {
   return !!p && typeof p === 'object' && CHAPTERS[p.ch] != null && Array.isArray(p.items) && p.items.length <= GW * GH
-    && p.items.every(q => Array.isArray(q) && Number.isInteger(q[0]) && q[0] >= 0 && q[0] < GW * GH && ITEMS[q[1]] && [0, 1, 2].includes(q[2]) && (q[2] < 2 ? true : !!ITEMS[q[1]].ch[q[3]]) && [0, 1, 2, 3].includes(q[4]));
+    && p.items.every(q => Array.isArray(q) && Number.isInteger(q[0]) && q[0] >= 0 && q[0] < GW * GH && ITEMS[q[1]] && Number.isInteger(q[2]) && q[2] >= 0 && q[2] <= maxLvl(q[1]) && (q[2] < 2 ? true : !!ITEMS[q[1]].ch[q[3]]) && [0, 1, 2, 3].includes(q[4]));
 }
 // Builds what fits and what the gold allows: walls first, then everything else, then the upgrades. One undo takes it all back.
 function buildPlan(c, plan, dry) {
@@ -4976,7 +5503,7 @@ function buildPlan(c, plan, dry) {
     const r = placeItem(C, t, i, dir);
     if (r.ok) { out.placed++; mine.push(q); } else if (itemCost(C, t) > C.gold) out.poor++; else out.blocked++;
   }
-  for (let l = 1; l <= 2; l++) for (const [i, , lvl, ch] of mine) {
+  for (let l = 1; l <= 3; l++) for (const [i, , lvl, ch] of mine) {
     if (lvl < l || C.items[i].lvl >= l) continue;
     out.upsWanted++; if (upgradeItem(C, i, ch).ok) out.ups++;
   }
@@ -5773,7 +6300,9 @@ function showItemInfo(it) {
   let l1 = D.name + ' ' + itemCost(G, t) + 'G: ' + D.desc;
   let l2 = D.joke;
   if (it.t) {
-    if (it.lvl < 2) l2 = 'Tap Upgrade to see what the next level does.';
+    if (it.lvl) { const P = shownStats(it), k = Object.keys(STATS).filter(k => P[k] != null).slice(0, 4); if (k.length) l1 = D.name + ', level ' + (it.lvl + 1) + ': ' + k.map(k => STATS[k][0].toLowerCase() + ' ' + statText(k, P[k])).join(', ') + '.'; }
+    if (it.lvl < maxLvl(it.t)) l2 = 'Tap Upgrade to see what the next level does.';
+    else if (it.lvl === 3) l2 = itemName(it) + ': ' + D.ch[it.ch].top.desc;
     else l2 = D.ch[it.ch].name + ': ' + D.ch[it.ch].desc + ' ' + D.joke;
     if (hasCounter(G, D.cat)) l1 += ' Countered: ' + COUNTERS[D.cat].name + '.';
   } else if (hasCounter(G, D.cat)) l2 = 'They have ' + COUNTERS[D.cat].name + ': ' + COUNTERS[D.cat].desc;
@@ -5861,11 +6390,12 @@ function drawWall(c, i, ch, px, py, it) {
   if (!lf) rect(px, py, 1, TS, INK);
   if (!rt) rect(px + TS - 1, py, 1, TS, INK);
   if (!dn) rect(px, py + TS - 1, TS, 1, INK);
-  if (!dn && !lf && (x * 3 + y * 5) % 4 === 0 && !(it && it.lvl === 2 && it.ch >= 1)) { // a torch on the wall
+  if (!dn && !lf && (x * 3 + y * 5) % 4 === 0 && !(it && it.lvl >= 2 && (it.lvl > 2 || it.ch >= 1))) { // a torch on the wall
     drawTorch(px + 12, py + 15.5, UI.t, x * 3 + y);
   }
   const v = it ? lookOf(it) : '';
-  if (v) {
+  if (topOf(v)) TOPS.wall[topOf(v)]((a, b, w, h, col) => rect(px + a / 2, py + b / 2, w / 2, h / 2, col), null, (UI.t * 5) | 0);
+  else if (v) {
     const slit = (x0, col) => { rect(x0 - 1, py + 1, 5, 12, DUSK); rect(x0 - 1, py + 1, 5, 1, MIST); rect(x0, py + 2, 3, 10, INK); rect(x0 + 1, py + 3, 1, 8, col === MIST ? NIGHT : col); rect(x0, py + 11, 3, 1, col); };
     if (v === 'L1') slit(px + 10, MIST);
     else if (v === '0') { slit(px + 5, MIST); slit(px + 16, MIST); }
@@ -5876,10 +6406,14 @@ function drawWall(c, i, ch, px, py, it) {
 function kegLook(v) {   // an unlit keg: the plain picture, dressed like the clip
   if (!v) return SI.keg;
   const k = 'keg-' + v; if (FRAMES[k]) return FRAMES[k];
+  if (topOf(v)) { const b = kegLook(topBase('keg', v)), c = mkCanvas(48, 48), x = c.getContext('2d'); x.drawImage(b, 0, 0); c.ox = b.ox; c.oy = b.oy; TOPS.keg[topOf(v)](pen(x), x, 0); return (FRAMES[k] = c); }
   const L = LOOK.keg[v], c = paint(ART.trap.keg, null, L.c && swap(L.c)); if (L.d) L.d(pen(c.getContext('2d')), c.getContext('2d'), 0, c, 0);
   return (FRAMES[k] = c);
 }
 const FLOATS = { bat: 6, ghost: 4 };   // how high they hang above their shadow
+function drawStar(px, py) {      // the mark of a last upgrade, the only one of its kind
+  rect(px + 17, py + 16, 7, 8, INK); rect(px + 16, py + 17, 9, 4, INK); rect(px + 20, py + 17, 1, 1, BONE); rect(px + 19, py + 18, 3, 1, GOLD); rect(px + 17, py + 19, 7, 1, GOLD); rect(px + 18, py + 20, 5, 1, GOLD); rect(px + 18, py + 21, 2, 1, ORANGE); rect(px + 21, py + 21, 2, 1, ORANGE);
+}
 function drawItem(it, i, ch, opt) {
   const px = ix(i) * TS, py = HUD_H + iy(i) * TS;
   opt = opt || {};
@@ -5923,7 +6457,7 @@ function drawItem(it, i, ch, opt) {
       break;
     }
     case 'oil': {
-      put(trapLook('oil', 0, 0, v), px, py);
+      put(trapLook('oil', topOf(v) ? ((UI.t * 5 + i) | 0) % 3 : 0, 0, v), px, py); if (topOf(v)) break;
       const g = (UI.t * 0.8 + i * 0.29) % 3;        // a glint slides across the slick
       if (g < 1) { rect(px + 7 + g * 9, py + 10 + g * 2, 2, 0.5, MIST); rect(px + 7.5 + g * 9, py + 10.5 + g * 2, 1, 0.5, BONE); }
       break;
@@ -5955,11 +6489,13 @@ function drawItem(it, i, ch, opt) {
     case 'slime': case 'skeleton': case 'bat': case 'spider': case 'ghost':
       if (opt.mon !== false) { unitShadow(px, py, FLOATS[it.t] ? 12 : it.t === 'spider' ? 26 : 20); 
         const fig = (dx, dy, o) => put(unitImg(it.t, 'idle', loopAt(ART.units[it.t].idle, UI.t + i * 0.3 + o), 1, v), px - 6 + dx, py - 12 - (FLOATS[it.t] || 0) + dy);
-        if (it.t === 'bat' && v === '0') { fig(5, -5, 0.4); fig(-4, 3, 0); } else fig(0, 0, 0); }
+        if ((it.t === 'bat' && v === '0') || v === '0m' && it.t === 'bat') { fig(5, -5, 0.4); fig(-4, 3, 0); } else fig(0, 0, 0); }
       break;
+    case 'pit': put(trapLook('pit', topOf(v) ? ((UI.t * 1.5 + i) | 0) % 3 : 0, 0, v), px, py); break;
     default: if (SI[it.t]) put(trapLook(it.t, 0, 0, v), px, py);
   }
-  if (it.lvl > 0) for (let k = 0; k < it.lvl; k++) { rect(px + 20 - k * 3, py + 20, 4, 4, INK); rect(px + 21 - k * 3, py + 21, 2, 2, GOLD); }
+  if (it.lvl >= 3) drawStar(px, py);
+  else if (it.lvl > 0) for (let k = 0; k < it.lvl; k++) { rect(px + 20 - k * 3, py + 20, 4, 4, INK); rect(px + 21 - k * 3, py + 21, 2, 2, GOLD); }
   if (opt.disarmed) { line(px + 4, py + 4, px + 19, py + 19, MIST); line(px + 19, py + 4, px + 4, py + 19, MIST); }
 }
 function unitShadow(px, py, w) { rect(px + 12 - w / 2, py + 21, w, 3, INK); rect(px + 13 - w / 2, py + 20, w - 2, 1, INK); }
@@ -6028,7 +6564,7 @@ function drawUnit(u, t) {
   if (u.k === 'm' && u.dead) { unitShadow(gx, gy, 24); put(lying(p.name, p.flip, u.v), px - 6, gy - 5); return; }   // a skeleton waiting to get up again
   const inPit = u.k === 'h' && u.s.trap > 0 && u.s.pit != null;
   if (!inPit) unitShadow(gx, gy, bat ? 12 : p.name === 'slimelet' ? 14 : p.name === 'spider' ? 26 : 20);
-  const img = unitImg(p.name, p.clip, p.i, p.flip, u.flash > 0 ? 'white' : u.k === 'h' && u.s.frozen > 0 ? 'ice' : u.k === 'm' && u.type === 'slime' && u.hot && u.v !== '2' ? 'hot' : u.v || '', u.k === 'h' && !(u.flash > 0) ? woundStage(u) : 0);
+  const img = unitImg(p.name, p.clip, p.i, p.flip, u.flash > 0 ? 'white' : u.k === 'h' && u.s.frozen > 0 ? 'ice' : u.k === 'm' && u.type === 'slime' && u.hot && u.v !== '2' && !topOf(u.v) ? 'hot' : u.v || '', u.k === 'h' && !(u.flash > 0) ? woundStage(u) : 0);
   if (inPit) {      // down in the hole: below the rim only what fits inside it shows
     ctx.save(); ctx.beginPath(); ctx.rect(gx + 1, sy - 10, 22, gy + 6 - sy + 10); ctx.rect(gx + 3, gy + 6, 18, 15); ctx.clip(); put(img, sx, sy + 14); ctx.restore();
   } else put(img, sx, sy);
@@ -6038,6 +6574,9 @@ function drawUnit(u, t) {
     const by = py - (u.k === 'm' && (u.type === 'slime' || u.type === 'bat') ? 2 : u.type === 'spider' ? 5 : 16);
     rect(px + 3, by, 18, 4, INK); rect(px + 4, by + 1, 16, 2, u.k === 'h' ? WINE : SLATE);
     rect(px + 4, by + 1, Math.max(1, Math.round(16 * ratio)), 2, u.k === 'h' ? RED : MIST); if (u.k === 'h') rect(px + 4, by + 1, Math.max(1, Math.round(16 * ratio)), 1, ORANGE);
+  }
+  if (u.k === 'm' && !u.child && topOf(u.v)) for (let k = 5; k >= 0; k--) for (const o of [0, Math.PI]) {      // the last upgrade's two sparks, running round its feet
+    const a = t * 3 + o - k * 0.3, sy = Math.sin(a); if (sy > -0.1) rect(Math.round(px + 11 + Math.cos(a) * 15), Math.round(py + 20 + sy * 4), k < 2 ? 2 : 1, k < 2 ? 2 : 1, k < 1 ? BONE : BLUE);
   }
   if (u.k === 'h') {
     const s = u.s;
@@ -6072,7 +6611,7 @@ function drawFx(R, arena) {
     } else if (f.type === 'breath') drawBreath(f);
     else if (f.type === 'die') {
       const hot = f.name.endsWith('Hot'), nm = hot ? f.name.slice(0, -3) : f.name; if (!ART.units[nm]) continue;
-      const pic = (white, clip, i) => unitImg(nm, clip || 'idle', i || 0, flip, white ? 'white' : hot ? 'hot' : f.look || '', !white && WOUNDS[nm] ? 3 : 0);
+      const pic = (white, clip, i) => unitImg(nm, clip || 'idle', i || 0, flip, white ? 'white' : hot && !topOf(f.look) ? 'hot' : f.look || '', !white && WOUNDS[nm] ? 3 : 0);
       const flip = f.face < 0 ? 1 : 0, gx = Math.round(f.x * TS - 12) + (f.spread || 0), gy = Math.round(HUD_H + f.y * TS - 12);
       const blinkOut = a > 0.7 && ((UI.t * 16) | 0) % 2;
       if (f.name.startsWith('slime')) {          // sinks into a puddle
@@ -6139,6 +6678,7 @@ function drawWorld(showRoute) {
     drawItem(it, i, ch, inRaid ? { open: R.rt[i].open > 0, disarmed: R.rt[i].disarmed, burnt: R.rt[i].burnt && R.rt[i].fire <= 0, boomed: R.rt[i].boomed, fuse: R.rt[i].fuse, rt: R.rt[i] } : {});
   }
   drawPillars(terr, ch);
+  drawTopFrames(c.items, inRaid ? (it, i) => ITEMS[it.t].monster || R.rt[i].disarmed : null);
   steadyHUD(sx, sy);     // under the figures, so nobody in the top row loses their head
   const bossFlash = inRaid && R.fx.some(f => f.type === 'bossHit' && f.life > f.max - 0.05), seat = () => drawBoss(c, inRaid ? R.bossHp : c.bossHp, bossFlash);
   if (!inRaid) {
@@ -6330,41 +6870,42 @@ function itemMenu(i) {
   const it = G.items[i], D = ITEMS[it.t];
   const x0 = GRID_W + 2, w = PW - 2;
   if (UI.overlay === 'up') {
-    const cst = upgradeCost(it, G), poor = cst > G.gold;
-    button(x0, HUD_H, w, 44, UI.upSel == null ? ['Pick', 'a card'] : [poor ? 'Need' : 'Buy', cst + 'G'], { col: GOLD, primary: UI.upSel != null && !poor, disabled: UI.upSel == null || poor, tap: () => buyUpgrade(i) });
+    const cst = upgradeCost(it, G), own = it.lvl === 2 && topOwned(G, it.t), poor = own || cst > G.gold;
+    button(x0, HUD_H, w, 44, UI.upSel == null ? ['Pick', 'a card'] : own ? ['Already', 'own one'] : [poor ? 'Need' : 'Buy', cst + 'G'], { col: GOLD, primary: UI.upSel != null && !poor, disabled: UI.upSel == null || poor, tap: () => buyUpgrade(i) });
     button(x0, VIEW_H - STRIP_H - 44, w, 44, 'Back', { icon: 'back', tap: () => { UI.overlay = null; } });
     return;
   }
   let y = HUD_H + 5;
-  const lines = wrap(D.name, w - 10);
-  lines.slice(0, 2).forEach(l => { text(l, x0 + 5, y, BONE); y += LH; });
+  const lines = wrap(it.lvl >= 3 ? itemName(it) : D.name, w - 10);
+  lines.slice(0, 2).forEach(l => { text(l, x0 + 5, y, it.lvl >= 3 ? GOLD : BONE); y += LH; });
   text('Level ' + (it.lvl + 1) + (it.lvl === 2 ? ' ' + D.ch[it.ch].name : ''), x0 + 5, y, GOLD); y += LH + 2;
   y = Math.max(y, HUD_H + 30);
   const bh = 33;
-  if (it.lvl < 2) {
-    button(x0, y, w, bh, ['Upgrade', upgradeCost(it, G) + 'G'], { icon: 'up', col: GOLD, tap: () => { UI.overlay = 'up'; UI.upSel = it.lvl === 0 ? 0 : null; UI.info = null; } }); y += bh;
+  if (it.lvl < maxLvl(it.t)) {
+    button(x0, y, w, bh, ['Upgrade', upgradeCost(it, G) + 'G'], { icon: 'up', col: GOLD, tap: () => { UI.overlay = 'up'; UI.upSel = it.lvl === 1 ? null : 0; UI.info = null; } }); y += bh;
   }
   if (D.dir) { button(x0, y, w, bh, 'Rotate', { icon: 'rot', tap: () => { rotateItem(G, i); routesDirty(); sfx('turn'); } }); y += bh; }
   { const mc = moveCost(it, G); button(x0, y, w, bh, ['Move', mc ? mc + 'G' : 'free'], { icon: 'move', disabled: mc > G.gold, tap: () => { UI.move = i; UI.menu = null; UI.info = null; say('Tap where it should go.', MIST); } }); y += bh; }
   button(x0, y, w, bh, ['Sell', '+' + sellValue(it, G) + 'G'], { icon: 'coin', tap: () => { sellItem(G, i); UI.menu = null; routesDirty(); sfx('sell'); if (UI.hint && G.night <= 2) advanceHint(); } }); y += bh;
   button(x0, VIEW_H - STRIP_H - bh, w, bh, 'Back', { icon: 'back', tap: () => { UI.menu = null; UI.info = null; } });
 }
-function buyUpgrade(i) { const it = G.items[i]; doUpgrade(i, it.lvl === 0 ? null : UI.upSel); UI.overlay = null; }
-const statText = (k, v) => (STATS[k][1] === '%' ? Math.round(v * 100) : v) + STATS[k][1];
+function buyUpgrade(i) { const it = G.items[i]; doUpgrade(i, it.lvl === 1 ? UI.upSel : null); UI.overlay = null; }
+const shownStats = it => { const P = params(it); if (P.hot && P.atk) P.atk += 2; return P; };      // burning ones bite harder
+const statText = (k, v) => (STATS[k][1] === '%' ? Math.round(v * 100) : v) + (v === 1 && STATS[k][1] === ' tiles' ? ' tile' : STATS[k][1]);
 function drawUpgrade() {      // what the next level does, before any gold is spent
-  const i = UI.menu, it = G.items[i]; if (!it || it.lvl >= 2) { UI.overlay = null; return; }
-  const D = ITEMS[it.t], now = params(it), first = it.lvl === 0, cst = upgradeCost(it, G);
-  let y = box(first ? 'Upgrade ' + D.name : D.name + ': pick one');
-  text(first ? cst + 'G' : 'You keep it for good. ' + cst + 'G', GRID_W - 12, HUD_H + 11, cst > G.gold ? RED : MIST, 'right');
+  const i = UI.menu, it = G.items[i]; if (!it || it.lvl >= maxLvl(it.t)) { UI.overlay = null; return; }
+  const D = ITEMS[it.t], now = shownStats(it), first = it.lvl === 0, last = it.lvl === 2, two = first || last, cst = upgradeCost(it, G), own = last && topOwned(G, it.t);
+  let y = box(first ? 'Upgrade ' + D.name : last ? 'The last upgrade' : D.name + ': pick one');
+  text(last ? cst + 'G' : first ? cst + 'G' : 'It can\'t be changed later. ' + cst + 'G', GRID_W - 12, HUD_H + 11, cst > G.gold ? RED : MIST, 'right');
   BTN.push({ x: 0, y: HUD_H, w: GRID_W, h: GH * TS, tap: () => {} });
-  const cards = first ? [{ name: 'Now', desc: D.desc, now: true, it }, { name: D.upName, desc: D.upDesc, it: { ...it, lvl: 1 } }] : D.ch.map((c, k) => ({ name: c.name, desc: c.desc, it: { ...it, lvl: 2, ch: k } }));
-  const cw = first ? 150 : 124, gap = first ? 24 : 6, x0 = Math.floor((GRID_W - (cards.length * cw + (cards.length - 1) * gap)) / 2), foot = first ? 38 : 10, h = GH * TS - 29 - foot;
+  const cards = first ? [{ name: 'Now', desc: D.desc, now: true, it }, { name: D.upName, desc: D.upDesc, it: { ...it, lvl: 1 } }] : last ? [{ name: D.ch[it.ch].name, desc: D.ch[it.ch].desc, now: true, it }, { name: D.ch[it.ch].top.name, desc: D.ch[it.ch].top.desc, it: { ...it, lvl: 3 } }] : D.ch.map((c, k) => ({ name: c.name, desc: c.desc, it: { ...it, lvl: 2, ch: k } }));
+  const cw = two ? 150 : 124, gap = two ? 24 : 6, x0 = Math.floor((GRID_W - (cards.length * cw + (cards.length - 1) * gap)) / 2), foot = first ? 38 : last ? 38 : 10, h = GH * TS - 29 - foot;
   cards.forEach((C, k) => {
-    const x = x0 + k * (cw + gap), sel = !C.now && UI.upSel === (first ? 0 : k), P = params(C.it);
-    card(x, y, cw, h, C.now ? 'now' : sel ? 'sel' : '');
+    const x = x0 + k * (cw + gap), sel = !C.now && UI.upSel === (two ? 0 : k), P = shownStats(C.it);
+    card(x, y, cw, h, C.now ? 'now' : sel ? 'sel' : ''); if (last && !C.now) sparkFrame(x, y, cw, h, 2, UI.t);
     // the item itself, standing on a bit of floor
     const fx = x + Math.floor(cw / 2) - 20, fy = y + 5; rect(fx, fy, 40, 40, INK); rect(fx + 1, fy + 1, 38, 38, SLATE);
-    ctx.save(); ctx.beginPath(); ctx.rect(fx + 1, fy + 1, 38, 38); ctx.clip(); ctx.translate(fx + 8 - ix(i) * TS, fy + (ITEMS[it.t].monster ? 13 : 8) - HUD_H - iy(i) * TS);
+    ctx.save(); ctx.beginPath(); ctx.rect(fx + 1, fy + 1, 38, 38); ctx.clip(); ctx.translate(fx + 8 - ix(i) * TS, fy + (it.t === 'bat' ? 22 : it.t === 'ghost' ? 17 : ITEMS[it.t].monster ? 13 : 8) - HUD_H - iy(i) * TS);
     drawItem(C.it, i, chapterOf(G.night), { c: { ...G, items: { [i]: C.it } } }); ctx.restore();
     let yy = y + 49; text(C.name, x + cw / 2, yy, sel ? GOLD : BONE, 'center'); yy += LH + 2;
     for (const l of wrap(C.desc, cw - 12)) { text(l, x + 6, yy, MIST); yy += LH; }
@@ -6374,11 +6915,16 @@ function drawUpgrade() {      // what the next level does, before any gold is sp
       const a = now[key], b = P[key], same = a === b;
       if (!C.now && same) continue;
       if (yy + LH > y + h - 2) break;
-      const val = C.now || a == null ? statText(key, b) : statText(key, a).replace(/ tiles$/, '') + ' > ' + statText(key, b);
+      const val = C.now || a == null ? statText(key, b) : statText(key, a).replace(/ (tiles?|extra)$/, '') + ' > ' + statText(key, b);
       text(STATS[key][0], x + 6, yy, C.now ? DUSK : BONE); text(val, x + cw - 6, yy, C.now ? MIST : GOLD, 'right'); yy += LH;
     }
-    if (!C.now) BTN.push({ x, y, w: cw, h, tap: () => { const n = first ? 0 : k; if (UI.upSel === n && !first) { if (cst <= G.gold) buyUpgrade(i); } else UI.upSel = n; } });
+    if (!two && D.ch[k].top) { rect(x + 6, y + h - LH * 2 - 5, cw - 12, 1, DUSK); text('Then:', x + 6, y + h - LH * 2 - 1, MIST); text(D.ch[k].top.name, x + cw - 6, y + h - LH - 1, GOLD, 'right'); }
+    if (!C.now) BTN.push({ x, y, w: cw, h, tap: () => { const n = two ? 0 : k; if (UI.upSel === n && !two) { if (cst <= G.gold) buyUpgrade(i); } else UI.upSel = n; } });
   });
+  if (last) {
+    text(own ? 'You already have the ' + itemName(own) + '.' : 'You can only have one of these at a time:', GRID_W / 2, y + h + 4, own ? RED : MIST, 'center');
+    text(own ? 'Sell that one to upgrade this one.' : D.ch.map(c => c.top.name).join('  /  '), GRID_W / 2, y + h + 6 + LH, BONE, 'center');
+  }
   if (first) {
     const ly = y + h + 4; text('Then choose one of these:', GRID_W / 2, ly, MIST, 'center');
     text(D.ch.map(c => c.name).join('  /  '), GRID_W / 2, ly + LH + 2, BONE, 'center');
@@ -6640,6 +7186,19 @@ function drawPerkArt(id, cx, by) {   // a small picture standing on (cx, by)
   else if (a[0] === 'moves') ['cleave', 'tea', 'swoop'].forEach((k, n) => put(moveImg(k), cx - 40 + n * 28, by - 26));
   else if (a[0] === 'flame') { rect(cx - 13, by - 25, 26, 26, INK); put(trapImg('fire', loopAt(ART.clips.fire, UI.t)), cx - 12, by - 24); }
 }
+// the last upgrades: a cold frame with two white-hot sparks chasing each other round it, z pixels thick
+function sparkFrame(x, y, w, h, z, t) {
+  frame(x - 1, y - 1, w + 2, h + 2, INK); for (let k = 0; k < z; k++) frame(x + k, y + k, w - 2 * k, h - 2 * k, k ? SLATE : NAVY);
+  const W = w - z, H = h - z, L = 2 * (W + H), tail = Math.min(z > 1 ? 72 : 22, L >> 2), head = Math.floor(t * (z > 1 ? 150 : 34));
+  const at = d => { d = ((d % L) + L) % L; return d < W ? [x + d, y] : d < W + H ? [x + W, y + d - W] : d < 2 * W + H ? [x + W - (d - W - H), y + H] : [x, y + H - (d - 2 * W - H)]; };
+  for (const o of [0, L >> 1]) for (let k = tail; k >= 0; k--) { const f = k / tail; if (f > 0.7 && (k >> (z > 1 ? 1 : 0)) & 1) continue; const [a, b] = at(head + o - k); rect(a, b, z, z, f < 0.2 ? BONE : BLUE); }
+  const n = z > 1 ? 5 : 2, on = (t * 3 | 0) & 3;      // corner studs light up one after the other
+  [[x, y], [x + w - n, y], [x + w - n, y + h - n], [x, y + h - n]].forEach(([a, b], k) => { if (z > 1) rect(a - 1, b - 1, n + 2, n + 2, INK); rect(a, b, n, n, k === on ? BONE : BLUE); if (z > 1) rect(a + 1, b + 1, 3, 3, k === on ? BLUE : NAVY); });
+}
+function drawTopFrames(items, skip) { for (const k in items) { const it = items[k]; if (it.lvl >= 3 && !(skip && skip(it, +k))) {
+    const x = ix(+k) * TS, y = HUD_H + iy(+k) * TS; sparkFrame(x, y, TS, TS, 1, UI.t + k * 0.37);
+    if (it.t === 'spikes' && it.ch === 0) { put(hedgeTips(!!(G.phase === 'raid' && R && R.rt[k] && R.rt[k].open > 0)), x, y); drawStar(x, y); }
+  } } }
 // legendary cards: a 2-pixel border whose gold and orange dashes march around the card
 function marchFrame(x, y, w, h, t) {
   const per = 2 * (w + h), off = Math.floor(t * 24), C = [GOLD, GOLD, ORANGE, BONE, ORANGE, GOLD];
@@ -7105,7 +7664,7 @@ function drawReplay() {
   ctx.save(); ctx.beginPath(); ctx.rect(0, HUD_H, GRID_W, GH * TS); ctx.clip();
   drawTerrain(c, terr, ch, t); drawProps(c, terr, ch); drawShadows(c, terr);
   for (const k in c.items) if (!ITEMS[c.items[k].t].monster) drawItem(c.items[k], +k, ch, { c });
-  drawPillars(terr, ch); drawBoss(c, 100, false);
+  drawPillars(terr, ch); drawTopFrames(c.items); drawBoss(c, 100, false);
   for (const k in c.items) if (ITEMS[c.items[k].t].monster) drawItem(c.items[k], +k, ch, { c });
   put(SI.dither, 0, HUD_H, GRID_W, GH * TS, 0, HUD_H, GRID_W, GH * TS);   // the dungeon steps back, the marks step forward
   if (sel != null && P.sums[sel].quiet.length > 1) {   // one line round the whole untouched stretch
