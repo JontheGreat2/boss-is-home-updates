@@ -18,7 +18,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
 <div id="inset"></div>
 <canvas id="game" width="484" height="264"></canvas>
 <script>
-const GAME_V = 1;
+const GAME_V = 2;
 'use strict';
 // ============================================================
 // THE BOSS IS HOME — data tables (balance lives here)
@@ -118,78 +118,99 @@ const PERK_ORDER = Object.keys(PERKS);
 const CHAPTER_START_LVL = [1, 5, 9, 12];
 
 // Items. lv[0] = base, lv[1] = first upgrade, ch = level 2 choices (two different effects).
+// Numbers shown on the upgrade cards: [name, unit]
+const STATS = {
+  hp:['Health',''], atk:['Attack',''], spd:['Speed',''], range:['Reach',' tiles'], split:['Splits into',''],
+  slit:['Arrow damage',''], slitEvery:['Shoots every','s'], dmg:['Damage',''], bite:['Bite',''], fall:['Fall damage',''], flare:['Fire damage',''],
+  every:['Fires in','s'], rearm:['Resets in','s'], len:['Flame',' tiles'], reach:['Reach',' tiles'], dist:['Shoves',' tiles'], push:['Throws',' tiles'],
+  r:['Blast',' tiles'], hold:['Holds for','s'], cap:['Room for',''], distract:['Dazes for','s'], slow:['Slows','%'], wetSlow:['Slows','%'], burn:['Burns for','s'],
+};
 const ITEMS = {
   wall:    { name:'Wall', cost:5, block:true, cat:'wall', unlock:0,
              desc:'Bends the route. Never seals it.', joke:'Keeps the draught out. And guests.',
-             lv:[{}, {slit:4, slitEvery:2}], up:[10, 15],
-             upName:'Arrow slit', upDesc:'Shoots neighbours: 4 dmg every 2s.',
-             ch:[{id:'cross', name:'Crossfire', desc:'Arrows hit for 7.', p:{slit:7}},
-                 {id:'rubble', name:'Rubble', desc:'Neighbours slowed 30%.', p:{rubble:0.3}}] },
+             lv:[{}, {slit:4, slitEvery:2}], up:[7, 11],
+             upName:'Arrow slit', upDesc:'Shoots every hero beside it.',
+             ch:[{id:'cross', name:'Crossfire', desc:'Two bows. Much harder hits.', p:{slit:7}},
+                 {id:'rubble', name:'Rubble', desc:'Heroes beside it walk 30% slower.', p:{rubble:0.3}},
+                 {id:'embers', name:'Fire arrows', desc:'Arrows set heroes burning. Burning heroes light oil and webs.', p:{fireArrow:1}}] },
   spikes:  { name:'Spikes', cost:15, cat:'spikes', unlock:0,
              desc:'12 dmg when stepped on.', joke:'Pointy. Honest work.',
-             lv:[{dmg:12, rearm:0.6}, {dmg:17}], up:[12, 18], upName:'Longer spikes', upDesc:'17 dmg.',
-             ch:[{id:'barbed', name:'Barbed', desc:'Bleed 3/s for 4s.', p:{bleed:3}},
-                 {id:'rusty', name:'Rusty', desc:'Victim hits 30% weaker for 6s.', p:{weaken:6}}] },
+             lv:[{dmg:12, rearm:0.6}, {dmg:17, rearm:0.3}], up:[8, 14], upName:'Longer spikes', upDesc:'Hits harder and resets sooner.',
+             ch:[{id:'barbed', name:'Barbed', desc:'Victims bleed 3 damage a second for 4s.', p:{bleed:3}},
+                 {id:'rusty', name:'Rusty', desc:'Victims hit 30% weaker for 6s.', p:{weaken:6}},
+                 {id:'launcher', name:'Launcher', desc:'Throws the victim back 2 tiles, into whatever is there.', p:{toss:2, rearm:6}}] },
   slime:   { name:'Slime', cost:20, cat:'slime', unlock:0, monster:true,
              desc:'20 HP, 4 atk. Splits once.', joke:'Lives under the sink. Hates guests.',
-             lv:[{hp:20, atk:4, spd:1.2, split:2, cd:1.2}, {hp:30, atk:5}], up:[15, 20], upName:'Well fed', upDesc:'30 HP, 5 atk.',
+             lv:[{hp:20, atk:4, spd:1.2, split:2, cd:1.2}, {hp:30, atk:5}], up:[10, 15], upName:'Well fed', upDesc:'Bigger, tougher and stronger.',
              ch:[{id:'sticky', name:'Sticky', desc:'Hits slow heroes 40%.', p:{sticky:0.4}},
-                 {id:'swarm', name:'Swarm', desc:'Splits into three.', p:{split:3}}] },
+                 {id:'swarm', name:'Swarm', desc:'Splits into three small slimes.', p:{split:3}},
+                 {id:'molten', name:'Molten', desc:'Always on fire. Lights oil, burns heroes, +2 attack.', p:{hot:1}}] },
   oil:     { name:'Oil', cost:10, cat:'oil', unlock:1,
              desc:'Slows heroes. Flammable.', joke:'Cooking oil. Never cleaned up.',
-             lv:[{slow:0.4, burn:4}, {slow:0.55}], up:[8, 12], upName:'Thick oil', upDesc:'Slows 55%.',
-             ch:[{id:'pitch', name:'Pitch', desc:'Burns for 8s.', p:{burn:8}},
-                 {id:'slick', name:'Slick', desc:'Heroes slide one tile on.', p:{slick:1}}] },
+             lv:[{slow:0.4, burn:4}, {slow:0.55}], up:[6, 9], upName:'Thick oil', upDesc:'Heroes wade through it slower.',
+             ch:[{id:'pitch', name:'Pitch', desc:'Once lit, it burns twice as long.', p:{burn:8}},
+                 {id:'slick', name:'Slick', desc:'Heroes slide one tile onward.', p:{slick:1}},
+                 {id:'tar', name:'Grasping tar', desc:'Grabs each hero once and holds them 2.5s.', p:{glue:2.5}}] },
   vent:    { name:'Flame vent', cost:35, block:true, cat:'fire', dir:true, unlock:2,
              desc:'8 fire dmg along 3 tiles every 2s.', joke:'The boiler. Still not fixed.',
-             lv:[{dmg:8, every:2, len:3}, {dmg:11}], up:[20, 25], upName:'Hotter', upDesc:'11 dmg.',
-             ch:[{id:'long', name:'Long flame', desc:'Reaches 5 tiles.', p:{len:5}},
-                 {id:'sear', name:'Sear', desc:'Sets heroes burning.', p:{sear:1}}] },
+             lv:[{dmg:8, every:2, len:3}, {dmg:11, len:4}], up:[14, 19], upName:'Hotter', upDesc:'A stronger, longer flame.',
+             ch:[{id:'long', name:'Long flame', desc:'Reaches halfway across the room.', p:{len:7}},
+                 {id:'sear', name:'Sear', desc:'Heroes keep burning after the flame.', p:{sear:1}},
+                 {id:'double', name:'Two-way', desc:'Fires out of the back as well.', p:{back:1}}] },
   pusher:  { name:'Pusher', cost:20, block:true, cat:'push', dir:true, unlock:3,
              desc:'Shoves a hero 2 tiles.', joke:'For guests who linger.',
-             lv:[{dist:2, every:2}, {dist:3}], up:[15, 20], upName:'Strong spring', upDesc:'Shoves 3 tiles.',
-             ch:[{id:'slam', name:'Slam', desc:'Hitting a wall: 10 dmg, stun.', p:{slam:10}},
-                 {id:'twin', name:'Long arm', desc:'Also reaches the 2nd tile.', p:{reach:2}}] },
+             lv:[{dist:2, every:2}, {dist:3}], up:[10, 15], upName:'Strong spring', upDesc:'Shoves heroes further.',
+             ch:[{id:'slam', name:'Slam', desc:'Shoved into a wall: 10 damage and a 1s stun.', p:{slam:10}},
+                 {id:'twin', name:'Long arm', desc:'Also shoves heroes two tiles away.', p:{reach:2}},
+                 {id:'hook', name:'Hook', desc:'Grabs heroes 2 or 3 tiles away and drags them in.', p:{hook:1, reach:3, every:4}}] },
   pit:     { name:'Pit', cost:25, cat:'pit', unlock:4,
              desc:'Holds a hero for 6s.', joke:'Was going to be a pond.',
-             lv:[{hold:6, fall:8, cap:1}, {hold:8}], up:[15, 20], upName:'Deeper', upDesc:'Holds 8s.',
-             ch:[{id:'spiked', name:'Spiked pit', desc:'4 dmg/s while held.', p:{pitDps:4}},
-                 {id:'wide', name:'Wide pit', desc:'Holds two heroes.', p:{cap:2}}] },
+             lv:[{hold:6, fall:8, cap:1}, {hold:8, fall:12}], up:[10, 15], upName:'Deeper', upDesc:'A longer drop and a longer climb.',
+             ch:[{id:'spiked', name:'Spiked pit', desc:'4 damage a second while they are stuck.', p:{pitDps:4}},
+                 {id:'wide', name:'Wide pit', desc:'Room for two heroes at once.', p:{cap:2}},
+                 {id:'chute', name:'Trapdoor', desc:'Drops each hero back at the front door, once.', p:{chute:1, hold:3}}] },
   chest:   { name:'Fake chest', cost:20, cat:'chest', unlock:6,
              desc:'Lures greedy heroes. Bites 15.', joke:'Contains teeth. Says gold.',
-             lv:[{bite:15, distract:3, rearm:8}, {bite:22}], up:[15, 20], upName:'More teeth', upDesc:'Bites 22.',
-             ch:[{id:'hungry', name:'Hungry', desc:'Holds its victim 2s.', p:{hold:2}},
-                 {id:'gilded', name:'Gilded', desc:'Lures every hero nearby.', p:{gilded:1}}] },
+             lv:[{bite:15, distract:3, rearm:8}, {bite:22, distract:4}], up:[10, 15], upName:'More teeth', upDesc:'A harder bite. Victims stay dazed longer.',
+             ch:[{id:'hungry', name:'Hungry', desc:'Hangs on to its victim for 2s.', p:{hold:2}},
+                 {id:'gilded', name:'Gilded', desc:'Lures every hero nearby, not just greedy ones.', p:{gilded:1}},
+                 {id:'firework', name:'Firework', desc:'Bursts into flame. Burns the victim, lights oil and kegs beside it.', p:{burst:1}}] },
   skeleton:{ name:'Skeleton', cost:35, cat:'skeleton', unlock:7, monster:true,
              desc:'30 HP, 6 atk. Revives once.', joke:'Former guest. Now staff.',
-             lv:[{hp:30, atk:6, spd:1.0, revive:1, cd:1.1}, {hp:40, atk:7}], up:[20, 25], upName:'Polished', upDesc:'40 HP, 7 atk.',
+             lv:[{hp:30, atk:6, spd:1.0, revive:1, cd:1.1}, {hp:40, atk:7, spd:1.2}], up:[14, 19], upName:'Polished', upDesc:'Tougher, stronger, quicker. Gets a helmet.',
              ch:[{id:'shield', name:'Shield', desc:'Takes 40% less damage.', p:{armor:0.4}},
-                 {id:'archer', name:'Archer', desc:'Shoots from 3 tiles.', p:{range:3}}] },
+                 {id:'archer', name:'Archer', desc:'Shoots from 3 tiles away.', p:{range:3}},
+                 {id:'brittle', name:'Volatile', desc:'Bursts when it falls for good: 14 damage to heroes nearby.', p:{boneBurst:14}}] },
   water:   { name:'Water', cost:10, cat:'water', unlock:9,
              desc:'Puts out fire. Conducts shock.', joke:'The cellar floods anyway.',
-             lv:[{}, {wetSlow:0.2}], up:[8, 12], upName:'Deep', upDesc:'Wading slows 20%.',
+             lv:[{}, {wetSlow:0.2}], up:[6, 9], upName:'Deep', upDesc:'Heroes wade through it slower.',
              ch:[{id:'cold', name:'Cold', desc:'Wet heroes attack 30% slower.', p:{chill:0.3}},
-                 {id:'brine', name:'Brine', desc:'Shock in this water +50%.', p:{brine:1.5}}] },
+                 {id:'brine', name:'Brine', desc:'Shocks through this water do 50% more.', p:{brine:1.5}},
+                 {id:'eels', name:'Eels', desc:'5 shock damage to anyone who steps in.', p:{eels:5}}] },
   coil:    { name:'Shock coil', cost:40, block:true, cat:'shock', unlock:12,
              desc:'10 shock to the nearest hero every 3s.', joke:'Wiring by the previous owner.',
-             lv:[{dmg:10, every:3, range:3}, {dmg:13}], up:[25, 30], upName:'Overclocked', upDesc:'13 dmg.',
+             lv:[{dmg:10, every:3, range:3}, {dmg:13, every:2.6}], up:[18, 22], upName:'Overclocked', upDesc:'Stronger and faster zaps.',
              ch:[{id:'arc', name:'Arc', desc:'Jumps to a second hero.', p:{arc:1}},
-                 {id:'stun', name:'Stun', desc:'Stuns the target 1s.', p:{stun:1}}] },
+                 {id:'stun', name:'Stun', desc:'Freezes the target for 1s.', p:{stun:1}},
+                 {id:'storm', name:'Storm', desc:'Hits every hero in range at once, but slower.', p:{storm:1, every:4.5}}] },
   bat:     { name:'Bat', cost:25, cat:'bat', unlock:14, monster:true,
              desc:'10 HP, 4 atk. Fast. Hunts the back row.', joke:'Lives in the attic. Rent free.',
-             lv:[{hp:10, atk:4, spd:2.6, fly:1, cd:0.8}, {hp:14, atk:5}], up:[15, 20], upName:'Big bat', upDesc:'14 HP, 5 atk.',
+             lv:[{hp:10, atk:4, spd:2.6, fly:1, cd:0.8}, {hp:15, atk:5}], up:[10, 15], upName:'Tough bat', upDesc:'Tougher, with a harder bite.',
              ch:[{id:'pair', name:'Pair', desc:'Comes with a friend.', p:{pair:1}},
-                 {id:'screech', name:'Screech', desc:'Hits distract heroes 1.5s.', p:{screech:1.5}}] },
+                 {id:'screech', name:'Screech', desc:'Bites daze heroes 1.5s. They miss traps.', p:{screech:1.5}},
+                 {id:'vampire', name:'Vampire', desc:'Each bite heals it 4 and you 1. Up to 15 for you a night.', p:{vampire:1}}] },
   web:     { name:'Cobweb', cost:10, cat:'web', unlock:5,
              desc:'Holds a hero 2s. Fire burns it at once.', joke:'Nobody has dusted since 1340.',
-             lv:[{hold:2, rearm:4, flare:8}, {hold:3}], up:[8, 12], upName:'Thick web', upDesc:'Holds 3s.',
-             ch:[{id:'dry', name:'Dry silk', desc:'A burning web hits for 14.', p:{flare:14}},
-                 {id:'quick', name:'Quick weave', desc:'Ready again after 1s.', p:{rearm:1}}] },
+             lv:[{hold:2, rearm:4, flare:8}, {hold:3, flare:10}], up:[6, 9], upName:'Thick web', upDesc:'Holds longer and burns hotter.',
+             ch:[{id:'dry', name:'Dry silk', desc:'Goes up in a much bigger flame.', p:{flare:16}},
+                 {id:'quick', name:'Quick weave', desc:'Catches the next hero almost at once.', p:{rearm:1}},
+                 {id:'spider', name:'Spider', desc:'A spider bites whoever is stuck: 5 damage a second.', p:{webDps:5}}] },
   keg:     { name:'Powder keg', cost:25, block:true, cat:'blast', unlock:10,
              desc:'Explodes when fire reaches it: 20 dmg, shoves.', joke:'Labelled flour. It is not flour.',
-             lv:[{dmg:20, r:1, fuse:0.5, push:1}, {dmg:26}], up:[15, 20], upName:'Fuller keg', upDesc:'26 dmg.',
-             ch:[{id:'big', name:'Big bang', desc:'Blast reaches 2 tiles.', p:{r:2}},
-                 {id:'nails', name:'Nails', desc:'Victims bleed 3/s for 4s.', p:{bleed:3}}] },
+             lv:[{dmg:20, r:1, fuse:0.5, push:1}, {dmg:26, push:2}], up:[10, 15], upName:'Fuller keg', upDesc:'A bigger bang that throws heroes further.',
+             ch:[{id:'big', name:'Big bang', desc:'The blast covers a much wider area.', p:{r:2}},
+                 {id:'nails', name:'Nails', desc:'Victims bleed 3 damage a second for 4s.', p:{bleed:3}},
+                 {id:'trip', name:'Tripwire', desc:'Goes off when a hero walks past. No fire needed.', p:{trip:1}}] },
 };
 const ITEM_ORDER = ['wall','spikes','slime','oil','vent','pusher','pit','web','chest','skeleton','water','keg','coil','bat'];
 
@@ -1660,16 +1681,17 @@ function wounded(name, clip, i, stage) {
 
 // ---------- frames, painted the first time they are needed ----------
 const FRAMES = {};
-function unitImg(name, clip, i, flip, look, stage) {   // look: '' | 'white' | 'hot' | 'dim'
+function unitImg(name, clip, i, flip, look, stage) {   // look: '' | 'white' | 'hot' | 'dim' | an upgrade, see lookOf
   const k = name + clip + i + (flip ? 'f' : '') + (look || '') + (stage || 0); if (FRAMES[k]) return FRAMES[k];
   let c;
   if (flip) { const a = unitImg(name, clip, i, 0, look, stage); c = flipC(a); c.ox = a.width - a.ox - 72; c.oy = a.oy; }
-  else { c = paint(stage && WOUNDS[name] ? wounded(name, clip, i, stage) : ART.units[name][clip].frames[i], null, look === 'white' ? WHITED : look === 'hot' ? HOTTED : look === 'dim' ? DIMMED : null); c.ox = 20; c.oy = 22; }
+  else { const L = LOOK[name === 'slimelet' ? 'slime' : name], U = L && look && L[look]; c = paint(stage && WOUNDS[name] ? wounded(name, clip, i, stage) : ART.units[name][clip].frames[i], null, look === 'white' ? WHITED : look === 'hot' ? HOTTED : look === 'dim' ? DIMMED : U && U.c ? swap(U.c) : null); c.ox = 20; c.oy = 22;
+    if (U && U.d && name !== 'slimelet') { const sh = (ART.units[name][clip].shift || [])[i] || [0, 0]; U.d(pen(c.getContext('2d'), 20 + sh[0], 22 + sh[1]), clip, i); } }
   return (FRAMES[k] = c);
 }
-function lying(name, flip) {   // knocked flat, wounds and all
-  const k = 'lying' + name + flip; if (FRAMES[k]) return FRAMES[k];
-  const src = unitImg(name, 'idle', 0, flip, '', WOUNDS[name] ? 3 : 0), c = mkCanvas(72, 72), x = c.getContext('2d');
+function lying(name, flip, look) {   // knocked flat, wounds and all
+  const k = 'lying' + name + flip + (look || ''); if (FRAMES[k]) return FRAMES[k];
+  const src = unitImg(name, 'idle', 0, flip, look || '', WOUNDS[name] ? 3 : 0), c = mkCanvas(72, 72), x = c.getContext('2d');
   x.imageSmoothingEnabled = false; x.translate(36, 36); x.rotate(flip ? Math.PI / 2 : -Math.PI / 2); x.drawImage(src, -36 - src.ox, -36 - src.oy); c.ox = c.oy = 0;
   return (FRAMES[k] = c);
 }
@@ -1697,6 +1719,118 @@ function trapImg(name, i, dir) {   // a frame of a trap clip, turned to face dir
   let c; if (dir) { const a = trapImg(name, i, dir - 1), n = a.width; c = mkCanvas(n, n); const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.translate(n, 0); x.rotate(Math.PI / 2); x.drawImage(a, 0, 0); c.ox = c.oy = 0; } else c = paint(ART.clips[name].frames[i]);
   return (FRAMES[k] = c);
 }
+
+// ============================================================
+// How upgraded items look. Each entry recolours the base picture (c) and draws on top of it (d).
+// Coordinates are art pixels: 48x48 for traps, the 72x72 figure for monsters. Traps face right.
+// ============================================================
+const swap = m => c => (c in m ? m[c] : c);
+const LOOK = {
+  spikes: {
+    L1: { d: (q) => { for (const y of [4, 41]) for (const x of [4, 41]) { q(x, y, 3, 3, GOLD); q(x + 1, y + 1, 2, 2, ORANGE); } } },
+    0: { c: { [DUSK]: WINE, [NIGHT]: WINE }, d: (q) => { for (const x of [12, 25, 36]) for (const y of [13, 26, 38]) { q(x - 5, y - 4, 2, 1, BONE); q(x - 4, y - 3, 2, 1, MIST); q(x + 3, y - 1, 2, 1, BONE); q(x + 2, y, 2, 1, MIST); } for (const [x, y] of [[12, 8], [36, 21], [25, 33]]) { q(x, y, 1, 4, RED); q(x + 1, y + 2, 1, 4, RED); } } },
+    1: { c: { [BONE]: ORANGE, [MIST]: BROWN, [DUSK]: WINE, [SLATE]: NIGHT }, d: (q) => { for (const [x, y] of [[6, 24], [18, 5], [31, 17], [18, 30], [42, 30], [30, 43]]) { q(x, y, 3, 2, BROWN); q(x + 1, y, 1, 1, ORANGE); } } },
+    2: { d: (q) => { q(2, 41, 44, 5, INK); q(2, 0, 44, 6, INK); for (let x = 4; x < 44; x += 6) { q(x, 42, 3, 3, GOLD); q(x, 2, 3, 3, GOLD); } for (const y of [16, 29]) for (let k = 0; k < 4; k++) { q(23 - k, y + k, 2, 2, BLUE); q(24 + k, y + k, 2, 2, BLUE); } } },
+  },
+  vent: {
+    L1: { c: { [NIGHT]: WINE, [WINE]: RED }, d: (q) => { for (const [x, y] of [[4, 4], [41, 4], [4, 40], [41, 40]]) { q(x, y, 3, 3, GOLD); q(x + 1, y + 1, 2, 2, ORANGE); } } },
+    0: { c: { [DUSK]: BROWN }, d: (q, x, i) => { const hot = i >= 3 && i <= 5; q(29, 17, 17, 14, INK); q(30, 18, 15, 12, BROWN); q(30, 19, 15, 3, GOLD); q(30, 27, 15, 2, WINE); for (const x of [33, 38]) q(x, 17, 2, 14, INK); q(43, 15, 5, 18, INK); q(44, 16, 3, 16, hot ? GOLD : ORANGE); q(44, 17, 1, 13, hot ? BONE : GOLD); q(46, 21, 2, 6, hot ? BONE : RED); } },
+    1: { c: { [SLATE]: WINE, [DUSK]: BROWN, [NIGHT]: INK, [WINE]: RED } },
+    2: { d: (q, x, i, base) => { x.save(); x.translate(48, 0); x.scale(-1, 1); x.drawImage(base, 29, 8, 19, 32, 29, 8, 19, 32); x.restore(); q(19, 10, 1, 28, INK); } },
+  },
+  pusher: {
+    L1: { c: { [BONE]: GOLD, [MIST]: ORANGE } },
+    0: { c: { [BONE]: RED, [MIST]: WINE, [SLATE]: NIGHT }, d: (q, x, i, b, e) => { for (const y of [9, 17, 25, 33]) { q(e - 6, y - 1, 5, 6, INK); q(e - 5, y, 3, 4, BONE); q(e - 2, y + 1, 2, 2, BONE); q(e - 5, y + 3, 3, 1, MIST); } } },
+    1: { c: { [BONE]: BLUE, [MIST]: NAVY }, d: (q) => { for (const y of [4, 40]) { q(14, y, 28, 4, INK); q(15, y + 1, 27, 2, BLUE); q(15, y + 2, 27, 1, NAVY); for (const x of [20, 27, 34]) q(x, y, 1, 4, INK); } } },
+    2: { d: (q, x) => { x.clearRect(35, 0, 13, 48); q(21, 14, 17, 20, INK); for (let k = 0; k < 4; k++) { q(22 + k * 4, 21, 4, 6, INK); q(22 + k * 4, 22, 3, 4, k & 1 ? BONE : GOLD); q(23 + k * 4, 23, 1, 2, INK); }
+      q(34, 8, 7, 32, INK); q(35, 9, 4, 30, MIST); q(35, 9, 2, 30, BONE); q(38, 6, 9, 8, INK); q(39, 7, 7, 5, BONE); q(39, 10, 7, 2, MIST); q(43, 12, 5, 8, INK); q(44, 11, 3, 7, BONE); q(38, 34, 9, 8, INK); q(39, 36, 7, 5, BONE); q(39, 39, 7, 2, MIST); q(43, 28, 5, 9, INK); q(44, 29, 3, 8, BONE); } },
+  },
+  pit: {
+    L1: { d: (q) => { for (const k of [0, 1]) { const c = k ? NIGHT : SLATE; q(10 + k * 3, 13 + k * 3, 28 - k * 6, 1 + (k ? 0 : 1), c); q(10 + k * 3, 13 + k * 3, 1, 25 - k * 5, c); q(37 - k * 3, 13 + k * 3, 1, 25 - k * 5, c); } q(17, 30, 6, 5, SLATE); q(18, 32, 1, 1, INK); q(21, 32, 1, 1, INK); q(18, 35, 4, 1, SLATE); } },
+    0: { d: (q) => { q(26, 30, 8, 8, INK); for (const [x, y] of [[10, 25], [18, 22], [26, 25], [34, 22], [14, 38], [22, 39], [30, 38]]) { q(x + 1, y - 10, 1, 3, BONE); q(x, y - 7, 3, 3, MIST); q(x - 1, y - 4, 5, 3, MIST); q(x, y - 7, 1, 6, BONE); q(x - 1, y - 1, 5, 2, DUSK); } q(19, 16, 1, 3, RED); q(31, 32, 1, 3, RED); } },
+    1: { d: (q) => { q(1, 1, 46, 46, INK); q(2, 2, 44, 44, DUSK); q(2, 2, 44, 1, MIST); q(2, 2, 1, 44, MIST); q(4, 5, 40, 39, INK); q(4, 5, 40, 3, NIGHT); for (const x of [8, 19, 30, 41]) { q(x, 1, 1, 4, INK); q(x, 44, 1, 3, INK); } for (const y of [14, 25, 36]) { q(1, y, 3, 1, INK); q(44, y, 3, 1, INK); } for (const x of [11, 29]) { q(x, 28, 8, 7, SLATE); q(x + 1, 30, 2, 2, INK); q(x + 5, 30, 2, 2, INK); q(x + 1, 35, 6, 2, SLATE); q(x + 3, 35, 1, 2, INK); } } },
+    2: { d: (q) => { q(7, 9, 34, 33, INK); for (const [x, s] of [[7, 1], [33, -1]]) { q(x, 9, 8, 33, BROWN); for (const y of [16, 24, 32]) q(x, y, 8, 1, WINE); q(s > 0 ? x + 7 : x, 9, 1, 33, ORANGE); q(s > 0 ? x : x + 5, 12, 3, 3, MIST); q(s > 0 ? x : x + 5, 36, 3, 3, MIST); } q(23, 15, 3, 13, GOLD); for (let k = 0; k < 5; k++) q(20 + k, 26 + k, 9 - k * 2, 1, GOLD); } },
+  },
+  chest: {
+    L1: { d: (q, x, i) => { if (i !== 3 && i !== 4) teeth(q, 22, BONE); } },
+    0: { c: { [BROWN]: WINE, [WINE]: NIGHT }, d: (q, x, i) => { const open = i === 3 || i === 4, e = open ? 2 : 9; if (!open) { teeth(q, 22, BONE); q(18, 31, 12, 10, INK); q(19, 31, 10, 7, RED); q(20, 38, 8, 2, RED); q(23, 31, 1, 7, WINE); q(24, 31, 1, 7, WINE); q(20, 32, 1, 4, ORANGE); } for (const x of [9, 34]) { q(x, e, 6, 6, INK); q(x + 1, e + 1, 4, 4, GOLD); q(x + 3, e + 2, 1, 2, INK); } } },
+    1: { c: { [BROWN]: GOLD, [WINE]: ORANGE, [ORANGE]: GOLD, [GOLD]: BONE }, d: (q, x, i) => { const y0 = [0, -2, -4, -10, -10, -4, -2][i] || 0; for (const [x, y] of [[8, 8], [39, 12], [10, 34], [37, 37]]) { q(x - 2, y, 5, 1, BONE); q(x, y - 2, 1, 5, BONE); } q(19, 17 + y0, 10, 11, BONE); q(21, 18 + y0, 6, 7, INK); q(20, 19 + y0, 8, 4, INK); q(21, 19 + y0, 6, 4, RED); q(22, 23 + y0, 4, 1, RED); q(23, 24 + y0, 2, 1, WINE); q(22, 19 + y0, 2, 2, ORANGE); } },
+    2: { c: { [BROWN]: RED }, d: (q, x, i) => { for (const [px, c, h] of [[6, BLUE, 1], [12, GOLD, 0], [32, GREEN, 0], [38, BLUE, 1]]) { q(px - 1, h, 6, 11 - h, INK); q(px, h + 3, 4, 8 - h, c); q(px + 1, h + 1, 2, 2, BONE); q(px, h + 5, 4, 1, BONE); } } },
+  },
+  coil: {
+    L1: { c: { [WINE]: RED, [BROWN]: ORANGE, [ORANGE]: GOLD, [GOLD]: BONE } },
+    0: { d: (q) => { for (const x of [0, 40]) { q(x + 2, 26, 4, 18, INK); q(x + 3, 27, 2, 16, MIST); q(x, 18, 8, 9, INK); q(x + 1, 19, 6, 7, BLUE); q(x + 2, 20, 2, 2, BONE); q(x + 1, 24, 6, 2, NAVY); } } },
+    1: { c: { [BLUE]: GOLD, [NAVY]: ORANGE, [WINE]: NIGHT, [BROWN]: SLATE, [ORANGE]: DUSK, [GOLD]: MIST } },
+    2: { c: { [BLUE]: BONE, [NAVY]: PLUM, [BROWN]: NAVY, [ORANGE]: BLUE, [GOLD]: BLUE, [WINE]: NIGHT }, d: (q) => { for (const y of [36, 40]) { q(15, y, 2, 2, BLUE); q(31, y, 2, 2, BLUE); } } },
+  },
+  web: {
+    L1: { c: { [MIST]: BONE, [DUSK]: MIST } },
+    0: { c: { [MIST]: GOLD, [DUSK]: BROWN, [BONE]: ORANGE, [BLUE]: RED } },
+    1: { c: { [MIST]: BLUE, [DUSK]: NAVY } },
+    2: { c: { [DUSK]: SLATE }, d: (q, x) => { x.clearRect(29, 0, 11, 23); for (let k = 0; k < 12; k++) q(29 + k, 20 - k, 2, 1, MIST); for (const s of [0, 1]) for (const [a, b] of [[15, -4], [21, 0], [27, 4], [32, 8]]) { const m = (x, w) => s ? 47 - x - w + 1 : x; q(m(11, 7), a, 7, 2, INK); q(m(8, 4), a + b, 4, 2, INK); q(m(10, 2), Math.min(a, a + b), 2, Math.abs(b) + 2, INK); } q(16, 22, 16, 15, INK); q(18, 20, 12, 19, INK); q(19, 13, 10, 8, INK); q(18, 24, 12, 11, NIGHT); q(20, 23, 8, 2, SLATE); q(22, 26, 4, 3, RED); q(23, 29, 2, 2, RED); q(22, 31, 4, 3, RED); q(20, 15, 3, 3, RED); q(25, 15, 3, 3, RED); q(21, 15, 1, 1, BONE); q(26, 15, 1, 1, BONE); } },
+  },
+  oil: {
+    L1: { d: (q, x, i, b) => { under(x, () => { x.drawImage(b, -3, -11); x.drawImage(b, 2, 7); }); } },
+    0: { c: { [PLUM]: WINE, [DUSK]: BROWN, [MIST]: ORANGE, [NAVY]: BROWN, [SLATE]: BROWN }, d: (q, x, i, b) => { under(x, () => { x.drawImage(b, 2, 7); x.drawImage(b, 1, -10); }); for (const [a, c] of [[14, 21], [25, 27], [32, 34], [20, 32]]) { q(a, c, 3, 1, RED); q(a + 1, c - 1, 1, 1, GOLD); } } },
+    1: { c: { [PLUM]: BLUE, [DUSK]: NAVY, [NAVY]: BLUE }, d: (q, x, i, b) => { under(x, () => { x.drawImage(b, -3, 7); x.drawImage(b, 2, -9); }); for (const [a, c, w] of [[10, 31, 9], [22, 25, 12], [16, 28, 6], [28, 33, 8]]) q(a, c, w, 1, BONE); } },
+    2: { d: (q, x, i, b) => { under(x, () => { x.drawImage(b, -3, 7); x.drawImage(b, 2, -10); }); for (const [a, c] of [[8, 9], [28, 16]]) { q(a - 1, c + 6, 12, 7, INK); q(a, c + 12, 9, 9, INK); for (const [f, t] of [[0, 2], [3, 0], [6, 1]]) { q(a + f - 1, c + t - 1, 4, 8, INK); q(a + f, c + t, 2, 7, PLUM); q(a + f, c + t, 1, 5, MIST); } q(a, c + 7, 8, 5, PLUM); q(a + 8, c + 8, 2, 3, PLUM); q(a + 9, c + 7, 1, 2, MIST); q(a + 1, c + 12, 6, 7, PLUM); q(a + 1, c + 12, 1, 6, DUSK); } } },
+  },
+  keg: {
+    L1: { c: { [SLATE]: ORANGE, [DUSK]: GOLD, [MIST]: BONE } },
+    0: { c: { [BROWN]: WINE, [WINE]: NIGHT }, d: (q) => { for (const x of [3, 9, 34, 40]) { q(x - 1, 22, 7, 23, INK); q(x, 24, 5, 20, RED); q(x, 24, 1, 20, ORANGE); q(x + 4, 24, 1, 20, WINE); q(x + 1, 22, 3, 2, BONE); q(x, 32, 5, 3, GOLD); } } },
+    1: { d: (q) => { for (const [x, y, t] of [[6, 21, -1], [4, 30, 0], [6, 39, 1]]) for (const s of [0, 1]) { const m = (a, w) => (s ? 48 - a - w : a); q(m(x - 4, 8), y - 1 + t, 8, 3, INK); q(m(x, 5), y - 1, 5, 3, INK); q(m(x - 2, 3), y + t, 3, 1, BONE); q(m(x + 1, 3), y, 3, 1, MIST); q(m(x - 4, 1), y - 2 + t, 1, 5, INK); q(m(x - 3, 1), y - 1 + t, 1, 3, MIST); } for (const x of [12, 34]) for (const y of [24, 32]) { q(x, y, 3, 3, INK); q(x + 1, y + 1, 1, 1, BONE); } } },
+    2: { c: { [RED]: NAVY }, d: (q) => { q(0, 43, 48, 3, INK); q(0, 44, 48, 1, BONE); for (const x of [1, 39]) { q(x + 1, 33, 6, 5, INK); q(x, 37, 8, 6, INK); q(x + 2, 34, 4, 5, GOLD); q(x + 1, 38, 6, 3, GOLD); q(x + 2, 34, 1, 6, BONE); q(x + 5, 35, 1, 5, ORANGE); q(x + 3, 41, 2, 2, ORANGE); } } },
+  },
+  water: {
+    L1: { c: { [NAVY]: NIGHT, [BLUE]: NAVY }, d: (q, x, i) => { wave(q, i, BLUE); } },
+    0: { d: (q) => { for (const [x, y, w, h] of [[4, 8, 16, 12], [26, 5, 14, 10], [22, 22, 20, 14], [5, 31, 13, 10]]) {
+      const r = (a, b, ww, hh, c) => { q(a + 3, b, ww - 5, hh, c); q(a + 1, b + 1, ww - 2, hh - 3, c); q(a, b + 3, ww, hh - 6, c); };       // a floe with broken corners
+      r(x - 1, y - 1, w + 2, h + 3, INK); r(x, y, w, h + 1, BLUE); r(x, y, w, h - 2, BONE); for (let k = 0; k < Math.min(6, h - 5); k++) q(x + (w >> 1) - 2 + k, y + 1 + k, 1, 1, MIST); q(x + (w >> 1) + 1, y + 5, 3, 1, MIST); } } },
+    1: { c: { [NAVY]: MOSS, [BLUE]: GREEN }, d: (q, x, i) => { for (const [a, b] of [[6, 9], [19, 4], [33, 11], [12, 22], [40, 25], [26, 31], [8, 38], [36, 41]]) { q(a, b, 2, 2, BONE); q(a + 2, b + 1, 1, 1, MIST); } wave(q, i, GREEN); } },
+    2: { d: (q, x, i) => { for (const [a, b, s] of [[3, 14, 0], [16, 32, 2]]) { const at = k => b + Math.round(Math.sin(k * 0.35 + i * 1.6 + s) * 2);
+      for (let k = 0; k < 24; k++) { const y = at(k), t = k < 5 ? 1 : 0; q(a + k, y - 1 + t, 1, 6 - t * 2, INK); } for (let k = 1; k < 24; k++) { const y = at(k), t = k < 5 ? 1 : 0; q(a + k, y + t, 1, 4 - t * 2, ORANGE); if (!t) q(a + k, y + 3, 1, 1, BROWN); if (!t && k % 3) q(a + k, y, 1, 1, GOLD); }
+      const h = at(23); q(a + 22, h - 2, 7, 8, INK); q(a + 22, h - 1, 6, 5, ORANGE); q(a + 22, h - 1, 5, 2, GOLD); q(a + 25, h, 2, 2, INK); q(a + 25, h, 1, 1, BONE); q(a + 24, h + 4, 4, 1, WINE); } } },
+  },
+  // monsters
+  slime: {
+    L1: { d: (q, clip, i) => { const e = bob(clip, i); q(20, 52 + e, 11, 11, MOSS); q(21, 53 + e, 9, 7, BONE); q(22, 60 + e, 7, 2, MIST); q(22, 55 + e, 2, 3, MOSS); q(27, 55 + e, 2, 3, MOSS); q(25, 60 + e, 1, 2, MOSS); } },
+    0: { c: { [GREEN]: PLUM, [MOSS]: WINE, [BONE]: MIST }, d: (q, clip, i) => { const e = bob(clip, i); for (const [x, y, h] of [[22, 52, 9], [30, 57, 7], [41, 59, 6], [49, 58, 7]]) { q(x - 1, y + e, 5, h, INK); q(x, y - 1 + e, 3, h, PLUM); q(x, y + e, 1, h - 2, MIST); } } },
+    1: { c: { [GREEN]: BLUE, [MOSS]: NAVY }, d: (q, clip, i) => { const e = bob(clip, i); for (const [x, y] of [[21, 50], [30, 57], [41, 59]]) { q(x - 1, y - 1 + e, 11, 9, INK); q(x + 1, y - 2 + e, 7, 1, INK); q(x, y + e, 9, 7, NAVY); q(x + 1, y - 1 + e, 7, 1, NAVY); q(x + 1, y + e, 3, 1, BLUE); q(x + 2, y + 2 + e, 1, 2, BONE); q(x + 6, y + 2 + e, 1, 2, BONE); } } },
+    2: { c: { [GREEN]: ORANGE, [MOSS]: RED, [BONE]: GOLD }, d: (q, clip, i) => { const e = bob(clip, i); for (const [x, y, w] of [[18, 53, 9], [30, 58, 11], [46, 57, 9], [29, 41, 6]]) { q(x, y + e, w, 4, WINE); q(x + 1, y - 1 + e, w - 3, 6, WINE); q(x + 2, y + e, w - 5, 3, INK); q(x + w - 2, y + 1 + e, 3, 1, GOLD); q(x + w - 3, y + 2 + e, 1, 2, GOLD); } } },
+  },
+  skeleton: {
+    L1: { d: helmet },
+    0: { d: (q) => { helmet(q); q(11, 38, 17, 21, INK); q(13, 36, 13, 25, INK); q(13, 39, 13, 18, NAVY); q(14, 38, 11, 21, NAVY); q(13, 39, 3, 16, BLUE); q(18, 41, 3, 14, GOLD); q(14, 46, 11, 3, GOLD); q(18, 46, 3, 3, BONE); } },
+    1: { d: (q, clip, i) => { for (const [x, y, w] of [[45, 0, 5], [39, 2, 12], [33, 4, 17], [27, 6, 22], [24, 8, 26]]) { q(x - 1, y - 1, w + 2, 4, INK); } for (const [x, y, w] of [[45, 0, 4], [39, 2, 10], [33, 4, 16], [27, 6, 21], [24, 8, 25]]) { q(x, y, w, 2, MOSS); q(x, y, Math.min(5, w), 1, GREEN); }
+      q(21, 9, 30, 4, INK); q(22, 10, 28, 2, MOSS); q(22, 10, 9, 1, GREEN); for (let k = 0; k < 7; k++) q(25 + k, 8 - k, 4, 2, INK); for (let k = 0; k < 7; k++) q(26 + k, 8 - k, 2, 1, k > 4 ? BONE : RED);
+      const o = clip === 'attack' && i >= 2 && i <= 4 ? 3 : 0, bow = [[15, 32, 4], [12, 35, 6], [10, 40, 16], [12, 55, 6], [15, 60, 4]]; q(17 + o, 33, 3, 31, INK); for (const [x, y, h] of bow) q(x - 1 + o, y - 1, 5, h + 2, INK); for (const [x, y, h] of bow) { q(x + o, y, 3, h, BROWN); q(x + o, y, 1, h, ORANGE); } q(18 + o, 34, 1, 29, BONE); } },
+    2: { c: { [WINE]: RED, [BROWN]: WINE }, d: (q) => { q(29, 37, 16, 11, INK); q(30, 37, 14, 10, RED); q(32, 38, 10, 8, ORANGE); q(34, 39, 6, 5, GOLD); for (const x of [31, 36, 41]) q(x, 37, 1, 10, BONE); for (const [x, y, w, h] of [[29, 8, 1, 5], [30, 12, 3, 1], [32, 13, 1, 4], [40, 5, 1, 4], [41, 8, 3, 1]]) q(x, y, w, h, ORANGE); } },
+  },
+  bat: {
+    L1: { c: { [SLATE]: PLUM } },
+    0: { c: { [SLATE]: PLUM, [NIGHT]: WINE } },
+    1: { c: { [SLATE]: NAVY, [DUSK]: BLUE }, d: (q, clip, i) => { if (clip !== 'attack' || i < 1 || i > 4) return; const e = [-2, 0, 1, 9, 5, -3][i]; for (const [r, h] of [[8, 5], [13, 9], [18, 13]]) for (const s of [-1, 1]) { const x = 39 + s * r; q(x, 34 + e - (h >> 1), 1, h, BONE); q(x - s, 33 + e - (h >> 1), 1, 1, BONE); q(x - s, 34 + e + (h >> 1) + 1, 1, 1, BONE); } } },
+    2: { c: { [SLATE]: WINE, [DUSK]: RED, [NIGHT]: INK }, d: (q, clip, i) => { const e = (clip === 'attack' ? [-2, 0, 1, 9, 5, -3] : [0, -2, -2, 5, 2, -4, -2, -1])[i] || 0; q(36, 31 + e, 2, 4, BONE); q(41, 31 + e, 2, 4, BONE); } },
+  },
+};
+const bob = (clip, i) => clip === 'walk' ? [0, 0, -3, -5, -2, 0][i] || 0 : 0;   // how far a slime's body lifts off the floor
+function helmet(q) { q(28, -1, 16, 3, INK); q(25, 1, 22, 4, INK); q(23, 3, 26, 11, INK); q(29, 0, 14, 2, GOLD); q(26, 2, 20, 3, GOLD); q(24, 5, 24, 6, ORANGE); q(24, 4, 24, 2, GOLD); q(28, 2, 8, 2, BONE); q(22, 10, 28, 4, INK); q(23, 11, 26, 2, GOLD); q(41, 13, 4, 6, INK); q(42, 12, 2, 6, GOLD); }
+function teeth(q, y, c) { for (let x = 4; x < 44; x += 5) { if (x > 14 && x < 31) continue; q(x, y - 2, 4, 6, INK); q(x + 1, y - 1, 2, 3, c); q(x + 1, y + 2, 1, 1, c); } }
+function wave(q, i, c) { for (const [x, y] of [[8, 13], [26, 20], [12, 30], [30, 38]]) { const s = (i % 4) * 2; q(x + s, y, 7, 1, c); q(x + s + 2, y - 1, 3, 1, c); } }
+function under(x, f) { x.globalCompositeOperation = 'destination-over'; f(); x.globalCompositeOperation = 'source-over'; }
+const pen = (x, dx, dy) => (a, b, w, h, c) => { x.fillStyle = PAL[c]; x.fillRect(a + (dx || 0), b + (dy || 0), w, h); };
+// a trap frame with its upgrade: v is '' or a key of LOOK[name]
+function trapLook(name, i, dir, v) {
+  const clip = ART.clips[name];
+  if (!v || !LOOK[name] || !LOOK[name][v]) return clip ? trapImg(name, i, dir) : SI[name];
+  const k = 'look' + name + i + v + (dir || 0); if (FRAMES[k]) return FRAMES[k];
+  const L = LOOK[name][v], src = clip ? clip.frames[i] : ART.trap[name];
+  if (dir) { const a = trapLook(name, i, dir - 1, v), n = a.width, c = mkCanvas(n, n), x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.translate(n, 0); x.rotate(Math.PI / 2); x.drawImage(a, 0, 0); c.ox = c.oy = 0; return (FRAMES[k] = c); }
+  const c = paint(src, null, L.c && swap(L.c));
+  if (L.d) { const x = c.getContext('2d'), base = mkCanvas(c.width, c.height); base.getContext('2d').drawImage(c, 0, 0); x.imageSmoothingEnabled = false; L.d(pen(x), x, i, base, edgeOf(src)); }
+  return (FRAMES[k] = c);
+}
+function edgeOf([w, s]) { for (let x = w - 1; x > 0; x--) for (let y = 0; y < s.length / w; y++) if (s[y * w + x] !== '.') return x; return 0; }   // rightmost drawn column
 
 // generated by tools/gen_font.py
 const FONT_SRC = {
@@ -1991,20 +2125,23 @@ function expectedRoutes(c) {
 function effectTiles(c, i, it, terr) {
   const P = params(it), x = ix(i), y = iy(i), out = [];
   if (it.t === 'vent') {
-    const [dx, dy] = DIRS[it.dir];
-    for (let k = 1; k <= P.len; k++) {
-      const nx = x + dx * k, ny = y + dy * k;
-      if (!inb(nx, ny)) break;
-      const j = idx(nx, ny);
-      if (terr[j] === T_PILLAR || terr[j] === T_THRONE || itemBlocks(c.items[j])) break;
-      out.push(j);
-      if (c.items[j] && c.items[j].t === 'water') break;
+    for (const d of P.back ? [it.dir, (it.dir + 2) % 4] : [it.dir]) {
+      const [dx, dy] = DIRS[d];
+      for (let k = 1; k <= P.len; k++) {
+        const nx = x + dx * k, ny = y + dy * k;
+        if (!inb(nx, ny)) break;
+        const j = idx(nx, ny);
+        if (terr[j] === T_PILLAR || terr[j] === T_THRONE || itemBlocks(c.items[j])) break;
+        out.push(j);
+        if (c.items[j] && c.items[j].t === 'water') break;
+      }
     }
   } else if (it.t === 'pusher') {
     const [dx, dy] = DIRS[it.dir];
     for (let k = 1; k <= (P.reach || 1); k++) {
       const nx = x + dx * k, ny = y + dy * k;
-      if (inb(nx, ny) && walkableBasic(terr, c.items, idx(nx, ny))) out.push(idx(nx, ny)); else break;
+      if (!inb(nx, ny) || !walkableBasic(terr, c.items, idx(nx, ny))) break;
+      if (!P.hook || k > 1) out.push(idx(nx, ny));    // a hook has nothing to pull from the nearest tile
     }
   } else if (it.t === 'coil') {
     for (let yy = 0; yy < GH; yy++) for (let xx = 0; xx < GW; xx++) {
@@ -2212,13 +2349,15 @@ function mkHero(R, rec, ent, n) {
     x: ix(ent) + 0.5, y: iy(ent) + 0.5, tx: ix(ent), ty: iy(ent), ox: 0, oy: 0, hp: s.hp, maxHp: s.hp, atk: s.atk,
     spd: B.spd * (rec.trait === 'reckless' ? 1.15 : 1), range: B.range, cd: 0.4, cdMax: B.cd, order: n,
     path: null, repath: true, st: 'walk', s: {}, face: 1, mdir: 0, flash: 0, atkAnim: 0, hurtBy: {}, lure: null, bitten: {},
-    healCd: 1.5, shieldCd: 1, flee: false, dead: false, gone: null, still: 0, lastTile: ent, spawned: false };
+    healCd: 1.5, shieldCd: 1, flee: false, dead: false, gone: null, still: 0, ent, chuted: false, lastTile: ent, spawned: false };
 }
+// which picture an item uses: '' new, 'L1' upgraded, '0' '1' '2' the final choice
+const lookOf = it => it.lvl >= 2 && it.ch != null ? '' + it.ch : it.lvl === 1 ? 'L1' : '';
 function mkMon(R, i, it, q) {
   const P = params(it);
   return { k: 'm', id: R.uid++, type: it.t, home: i, x: ix(i) + 0.5 + (q ? 0.2 : 0), y: iy(i) + 0.5, ox: 0, oy: 0,
-    hp: Math.round(P.hp * (it.t === 'slime' && perk(R.c, 'farm') ? 1.25 : 1)), maxHp: Math.round(P.hp * (it.t === 'slime' && perk(R.c, 'farm') ? 1.25 : 1)), atk: P.atk, spd: P.spd, range: P.range || 1.05, cd: 0.5, cdMax: P.cd, P,
-    revive: (P.revive || 0) + (it.t === 'skeleton' && perk(R.c, 'bones') ? 1 : 0), reviveT: 0, split: (P.split || 0) + (it.t === 'slime' && perk(R.c, 'farm') ? 1 : 0), child: false, hot: false, dead: false, final: false,
+    hp: Math.round(P.hp * (it.t === 'slime' && perk(R.c, 'farm') ? 1.25 : 1)), maxHp: Math.round(P.hp * (it.t === 'slime' && perk(R.c, 'farm') ? 1.25 : 1)), atk: P.atk + (P.hot ? 2 : 0), spd: P.spd, range: P.range || 1.05, cd: 0.5, cdMax: P.cd, P,
+    revive: (P.revive || 0) + (it.t === 'skeleton' && perk(R.c, 'bones') ? 1 : 0), reviveT: 0, v: lookOf(it), split: (P.split || 0) + (it.t === 'slime' && perk(R.c, 'farm') ? 1 : 0), child: false, hot: !!P.hot, dead: false, final: false,
     face: -1, flash: 0, atkAnim: 0, path: null, pathT: 0, target: null, armor: P.armor || 0 };
 }
 const activeHero = u => u.k === 'h' && u.spawned && !u.dead && !u.gone;
@@ -2362,10 +2501,16 @@ function hurtMon(R, m, amt) {
 function monDie(R, m) {
   m.dead = true; m.hp = 0; cue(R, m.type === 'slime' ? 'splat' : m.type === 'bat' ? 'squeak' : 'bones', m.x);
   addFx(R, { type: 'burst', x: m.x, y: m.y, col: m.type === 'slime' ? GREEN : BONE, n: 6, life: 0.5, max: 0.5, seed: R.uid++ });
-  if (m.type !== 'skeleton') addFx(R, { type: 'die', name: m.type === 'slime' ? (m.child ? 'slimelet' : (m.hot ? 'slimeHot' : 'slime')) : m.type, x: m.x, y: m.y, face: m.face || 1, spread: 0, life: 0.8, max: 0.8 });
+  if (m.type !== 'skeleton') addFx(R, { type: 'die', name: m.type === 'slime' ? (m.child ? 'slimelet' : (m.hot ? 'slimeHot' : 'slime')) : m.type, look: m.v, x: m.x, y: m.y, face: m.face || 1, spread: 0, life: 0.8, max: 0.8 });
   if (m.type === 'skeleton' && m.revive > 0) {
     if (hasCounter(R.c, 'skeleton') && perk(R.c, 'bones')) m.revive--;   // the hammer costs one life
-    if (hasCounter(R.c, 'skeleton') && !perk(R.c, 'bones') || m.revive <= 0) { m.final = true; floatText(R, m.x, m.y - 0.8, 'SMASHED', MIST); }
+    if (hasCounter(R.c, 'skeleton') && !perk(R.c, 'bones') || m.revive <= 0) {
+      m.final = true; floatText(R, m.x, m.y - 0.8, 'SMASHED', MIST);
+      if (m.P.boneBurst) {
+        addFx(R, { type: 'burst', x: m.x, y: m.y, col: ORANGE, n: 14, life: 0.6, max: 0.6, seed: R.uid++ }); addFx(R, { type: 'shake', life: 0.15, max: 0.15 });
+        for (const h of heroes(R).slice()) if (h.st !== 'throne' && Math.hypot(h.x - m.x, h.y - m.y) <= 1.8) hurt(R, h, m.P.boneBurst, 'skeleton', { hazard: true, tile: tileOf(h) });
+      }
+    }
     else { m.revive--; m.reviveT = 3; }
     return;
   }
@@ -2448,8 +2593,17 @@ function updHero(R, h, dt) {
   if (s.bleed > 0) { s.bleed -= dt; s.bleedTick = (s.bleedTick || 0) - dt; if (s.bleedTick <= 0) { s.bleedTick = 0.5; hurt(R, h, s.bleedDps * 0.5, 'spikes', { hazard: true, quiet: true }); if (h.dead) return; } }
   if (s.trap > 0) {
     s.trap -= dt;
-    if (s.pitDps) { s.pitTick = (s.pitTick || 0) - dt; if (s.pitTick <= 0) { s.pitTick = 0.5; hurt(R, h, s.pitDps * 0.5, 'pit', { hazard: true, quiet: true }); if (h.dead) return; } }
-    if (s.trap <= 0) { if (s.pit != null) { R.rt[s.pit].occ--; s.pit = null; } s.web = null; s.pitDps = 0; h.repath = true; }
+    if (s.pitDps) { s.pitTick = (s.pitTick || 0) - dt; if (s.pitTick <= 0) { s.pitTick = 0.5; hurt(R, h, s.pitDps * 0.5, s.web != null ? 'web' : 'pit', { hazard: true, quiet: true }); if (h.dead) return; } }
+    if (s.trap <= 0) {
+      if (s.pit != null) {
+        const p = R.c.items[s.pit]; R.rt[s.pit].occ--; s.pit = null;
+        if (p && params(p).chute && !h.chuted && !h.flee) {       // out through the bottom, back to the front door
+          h.chuted = true; h.tx = ix(h.ent); h.ty = iy(h.ent); h.x = h.tx + 0.5; h.y = h.ty + 0.5; h.ox = h.oy = 0; h.lure = null; h.path = null; h.lastTile = h.ent;
+          cue(R, 'door', h.x); floatText(R, h.x, h.y - 0.9, 'AGAIN?', BONE); logMsg(R, h.name + ' is back at the front door.', MIST);
+        }
+      }
+      s.web = null; s.pitDps = 0; h.repath = true;
+    }
     return;
   }
   if (s.stun > 0) return;
@@ -2510,6 +2664,7 @@ function moveHero(R, h, dt) {
     if (!h.flee) checkLure(R, h);
     h.path = heroPath(R, h); h.repath = false;
     if (!h.path && h.lure != null) { h.lure = null; h.path = heroPath(R, h); }
+    if (h.flee && R.terr[idx(h.tx, h.ty)] === T_DOOR) { enterTile(R, h, idx(h.tx, h.ty), false); return; }   // scared off on the doorstep
     if (!h.path) { h.still += dt; if (h.still > 2) unstick(R, h); return; }
   }
   const n = h.path[0], nx = ix(n) + 0.5, ny = iy(n) + 0.5;
@@ -2576,6 +2731,10 @@ function enterTile(R, h, i, viaShove) {
   }
   if (tt === T_DOOR && h.flee) { h.gone = 'fled'; heroesDirty(R); R.fled.push(h); cue(R, 'door', 0); logMsg(R, h.name + ' escaped. They will be back.', MIST); return; }
   if (tt === T_LAVA) { lavaLand(R, h, i); return; }
+  for (const [dx, dy] of DIRS) {       // tripwires stretch across the tiles beside the keg
+    const nx = ix(i) + dx, ny = iy(i) + dy, k = inb(nx, ny) ? R.c.items[idx(nx, ny)] : null;
+    if (k && k.t === 'keg' && params(k).trip && !R.rt[idx(nx, ny)].burnt) { cue(R, 'snip', h.x); ignite(R, idx(nx, ny)); }
+  }
   const it = R.c.items[i], rt = R.rt[i];
   if (it) {
     const P = params(it);
@@ -2591,7 +2750,7 @@ function enterTile(R, h, i, viaShove) {
             if (careful === BAL.carefulMult && !viaShove && R.rng() < BAL.carefulDodge) { floatText(R, h.x, h.y - 0.8, 'DUCK', BONE); R.stats.dodged++; break; }
             rt.cd = P.rearm; rt.held = h.id;
             let hold = P.hold; if (careful && !(h.s.shove > 0)) hold *= careful;
-            h.s.trap = hold; h.s.web = i; h.path = null; h.repath = true;
+            h.s.trap = hold; h.s.web = i; h.s.pitDps = P.webDps || 0; h.path = null; h.repath = true;
             R.pain[i] = (R.pain[i] || 0) + hold * 2; R.known.add(i);
             cue(R, 'web', h.x); floatText(R, h.x, h.y - 1, 'STUCK', MIST);
           }
@@ -2600,8 +2759,13 @@ function enterTile(R, h, i, viaShove) {
           if (!(h.s.wet > 0)) cue(R, 'splash', h.x);
           h.s.wet = BAL.wetTime; h.s.chill = P.chill || 0;
           if (h.s.burn > 0) { h.s.burn = 0; cue(R, 'hiss', h.x); floatText(R, h.x, h.y - 0.8, 'HISS', BLUE); }
+          if (P.eels && !(h.eelT > R.t)) { h.eelT = R.t + 1; cue(R, 'zap', h.x); hurt(R, h, P.eels, 'shock', { trap: true, tile: i }); }
           break;
         case 'oil':
+          if (P.glue && !rt.burnt && !(h.glued && h.glued[i])) {
+            (h.glued = h.glued || {})[i] = 1; h.s.trap = P.glue * (careful && !(h.s.shove > 0) ? careful : 1); h.path = null; h.repath = true;
+            R.pain[i] = (R.pain[i] || 0) + 4; R.known.add(i); cue(R, 'web', h.x); floatText(R, h.x, h.y - 1, 'STUCK', MIST); break;
+          }
           if (P.slick && !viaShove && h.mdir >= 0) { cue(R, 'slip', h.x); floatText(R, h.x, h.y - 0.8, 'SLIP', BONE); shove(R, h, h.mdir, 1, null); return; }
           break;
         case 'spikes':
@@ -2609,6 +2773,7 @@ function enterTile(R, h, i, viaShove) {
             rt.cd = P.rearm; cue(R, 'spikes', h.x);
             hurt(R, h, P.dmg, 'spikes', { trap: true, tile: i, careful });
             if (!h.dead) { if (P.bleed) { h.s.bleed = 4; h.s.bleedDps = P.bleed; } if (P.weaken) h.s.weak = P.weaken; }
+            if (P.toss && !viaShove && !h.dead && !h.gone && h.mdir >= 0) { floatText(R, h.x, h.y - 1.1, 'BOING', BONE); shove(R, h, (h.mdir + 2) % 4, P.toss, 0); return; }
           }
           break;
         case 'pit':
@@ -2632,8 +2797,10 @@ function enterTile(R, h, i, viaShove) {
             if (!h.dead) {
               h.s.distract = P.distract * (sus ? 0.5 : 1);
               if (P.hold) { h.s.trap = P.hold; h.path = null; }
+              if (P.burst) h.s.burn = BAL.burnTime;
               floatText(R, h.x, h.y - 1.1, '?', BONE);
             }
+            if (P.burst) { addFx(R, { type: 'flame', i, life: 0.5, max: 0.5 }); for (const [dx, dy] of DIRS) if (inb(ix(i) + dx, iy(i) + dy)) R.igniteQ.push({ i: idx(ix(i) + dx, iy(i) + dy), t: 0.15 }); }
           } else { h.bitten[i] = 1; h.lure = null; }
           break;
       }
@@ -2667,8 +2834,12 @@ function tryPush(R, h, pi, plate) {
   if (careful && R.rng() < BAL.carefulDodge * careful) { floatText(R, h.x, h.y - 0.8, 'DODGE', BONE); R.stats.dodged++; return; }
   R.known.add(plate); R.pain[plate] = (R.pain[plate] || 0) + 8;
   rt.open = 0.3; cue(R, 'spring', ix(pi));
+  springHit(R, h, it, P);
+}
+function springHit(R, h, it, P) {
   const dist = Math.max(1, P.dist - (hasCounter(R.c, 'push') ? 1 : 0)) + (perk(R.c, 'spring') ? 1 : 0);
-  shove(R, h, it.dir, dist, P.slam || 0);
+  if (P.hook) floatText(R, h.x, h.y - 1, 'HOOKED', BONE);
+  shove(R, h, P.hook ? (it.dir + 2) % 4 : it.dir, dist, P.slam || 0);
 }
 function blockedForShove(R, x, y) {
   if (!inb(x, y)) return true;
@@ -2714,11 +2885,17 @@ function updateDevice(R, i, dt) {
     if (coilFire(R, i, P)) rt.cd = P.every; else rt.cd = 0;
   } else if (it.t === 'wall') {
     rt.cd += P.slitEvery || 2;
-    for (const j of effectTiles(R.c, i, it, R.terr)) for (const h of heroesOn(R, j)) {
-      addFx(R, { type: 'bolt', x1: ix(i) + 0.5, y1: iy(i) + 0.5, x2: h.x, y2: h.y, col: BONE, life: 0.1, max: 0.1 });
-      hurt(R, h, P.slit, 'wall', { trap: true, tile: j });
-    }
+    shootSlits(R, i, it, P);
   }
+}
+function shootSlits(R, i, it, P) {
+  let n = 0;
+  for (const j of effectTiles(R.c, i, it, R.terr)) for (const h of heroesOn(R, j)) {
+    addFx(R, { type: 'bolt', x1: ix(i) + 0.5, y1: iy(i) + 0.5, x2: h.x, y2: h.y, col: P.fireArrow ? ORANGE : BONE, life: 0.1, max: 0.1 });
+    hurt(R, h, P.slit, 'wall', { trap: true, tile: j }); n++;
+    if (P.fireArrow && !h.dead && !(h.s.wet > 0)) h.s.burn = BAL.burnTime;
+  }
+  return n;
 }
 function ventFire(R, i, it, P) {
   cue(R, 'vent', ix(i));
@@ -2726,14 +2903,17 @@ function ventFire(R, i, it, P) {
   for (const j of effectTiles(R.c, i, it, R.terr)) {
     addFx(R, { type: 'flame', i: j, life: 0.35, max: 0.35 });
     const w = R.c.items[j];
-    if (w && w.t === 'water') { cue(R, 'hiss', ix(j)); floatText(R, ix(j) + 0.5, iy(j), 'HISS', BLUE); break; }
+    if (w && w.t === 'water') { cue(R, 'hiss', ix(j)); floatText(R, ix(j) + 0.5, iy(j), 'HISS', BLUE); continue; }   // each flame already stops at water
     for (const h of heroesOn(R, j)) { hurt(R, h, P.dmg, 'fire', { trap: true, tile: j }); if (P.sear && !h.dead) h.s.burn = BAL.burnTime; }
     for (const m of R.units) if (m.k === 'm' && !m.dead && m.type === 'slime' && !m.hot && tileOf(m) === j) makeHot(R, m);
     if (w && FLAMMABLE[w.t]) ignite(R, j);
   }
-  const [dx, dy] = DIRS[it.dir], L = effectTiles(R.c, i, it, R.terr), last = L.length ? L[L.length - 1] : i;
-  const nx = ix(last) + dx, ny = iy(last) + dy;
-  if (inb(nx, ny) && L.length < P.len) { const b = R.c.items[idx(nx, ny)]; if (b && b.t === 'keg') ignite(R, idx(nx, ny)); }
+  const L = new Set(effectTiles(R.c, i, it, R.terr));
+  for (const d of P.back ? [it.dir, (it.dir + 2) % 4] : [it.dir]) {     // a keg at the end of a flame catches
+    const [dx, dy] = DIRS[d]; let k = 1; while (k <= P.len && L.has(idx(ix(i) + dx * k, iy(i) + dy * k)) && inb(ix(i) + dx * k, iy(i) + dy * k)) k++;
+    const nx = ix(i) + dx * k, ny = iy(i) + dy * k; if (k > P.len || !inb(nx, ny)) continue;
+    const b = R.c.items[idx(nx, ny)]; if (b && b.t === 'keg') ignite(R, idx(nx, ny));
+  }
 }
 function rt_open(R, i) { R.rt[i].open = 0.3; }
 function coilFire(R, i, P) {
@@ -2749,6 +2929,7 @@ function coilFire(R, i, P) {
     targets = heroes(R).filter(h => region.has(tileOf(h)) && h.st !== 'throne');
     combo = 'livewire'; mult = params(wt).brine || 1;
   } else if (best.s.wet > 0) combo = 'damp';
+  if (P.storm) for (const h of heroes(R)) if (h.st !== 'throne' && !targets.includes(h) && Math.hypot(h.x - cx, h.y - cy) <= P.range + 0.5) targets.push(h);
   if (P.arc) {
     let s2 = null, d2 = 2.01;
     for (const h of heroes(R)) { if (targets.includes(h) || h.st === 'throne') continue; const d = Math.hypot(h.x - best.x, h.y - best.y); if (d <= d2) { d2 = d; s2 = h; } }
@@ -2913,6 +3094,10 @@ function monAttack(R, m, h) {
   if (h.s.trap > 0 || h.s.stun > 0) { d *= 2; combo = 'down:' + m.type; }
   if (m.P.range > 1.5) addFx(R, { type: 'bolt', x1: m.x, y1: m.y, x2: h.x, y2: h.y, col: BONE, life: 0.12, max: 0.12 });
   hurt(R, h, d, m.type, { combo });
+  if (m.P.vampire) {
+    m.hp = Math.min(m.maxHp, m.hp + 4);
+    if ((R.sipped || 0) < 15 && R.bossHp > 0 && R.bossHp < BAL.bossHp) { R.sipped = (R.sipped || 0) + 1; R.bossHp = Math.min(BAL.bossHp, R.bossHp + 1); floatText(R, m.x, m.y - 1, '+1', GREEN); }
+  }
   if (h.dead) return;
   if (m.hot) h.s.burn = BAL.burnTime;
   if (m.P.sticky) { h.s.slow = 2; h.s.slowAmt = m.P.sticky; }
@@ -2960,10 +3145,7 @@ function fireTrap(R, i, quiet) {
   if (it.t === 'vent') { ventFire(R, i, it, P); rt.cd = P.every; n = 1; }
   else if (it.t === 'coil') { if (coilFire(R, i, P)) { rt.cd = P.every; n = 1; } }
   else if (it.t === 'wall' && it.lvl >= 1) {
-    for (const j of effectTiles(R.c, i, it, R.terr)) for (const h of heroesOn(R, j)) {
-      addFx(R, { type: 'bolt', x1: ix(i) + 0.5, y1: iy(i) + 0.5, x2: h.x, y2: h.y, col: BONE, life: 0.1, max: 0.1 });
-      hurt(R, h, P.slit, 'wall', { trap: true, tile: j }); n++;
-    }
+    n = shootSlits(R, i, it, P);
     rt.cd = P.slitEvery || 2;
   }
   else if (it.t === 'spikes' || it.t === 'pit') { for (const h of heroesOn(R, i)) { rt.cd = 0; enterTile(R, h, i, true); n++; } }
@@ -2974,7 +3156,7 @@ function fireTrap(R, i, quiet) {
     }
   }
   else if (it.t === 'pusher') {
-    for (const j of effectTiles(R.c, i, it, R.terr)) for (const h of heroesOn(R, j)) { if (n) break; rt.cd = 0; R.known.add(j); cue(R, 'spring', ix(i)); shove(R, h, it.dir, Math.max(1, P.dist - (hasCounter(R.c, 'push') ? 1 : 0)) + (perk(R.c, 'spring') ? 1 : 0), P.slam || 0); rt.open = 0.3; n++; }
+    for (const j of effectTiles(R.c, i, it, R.terr)) for (const h of heroesOn(R, j)) { if (n) break; rt.cd = 0; R.known.add(j); cue(R, 'spring', ix(i)); springHit(R, h, it, P); rt.open = 0.3; n++; }
   }
   else if (it.t === 'oil' || it.t === 'web' || it.t === 'keg') { if (!rt.burnt) { ignite(R, i); n = 1; } }
   else return { ok: false, why: ITEMS[it.t].name + ' has nothing to trigger.' };
@@ -3728,6 +3910,7 @@ function backAction() {
   if (UI.slotMenu) { if (UI.slotMenu.confirm) UI.slotMenu.confirm = false; else UI.slotMenu = null; return true; }
   if (!G) return false;
   if (G.phase === 'ending') { goTitle(); return true; }
+  if (UI.overlay === 'up') { UI.overlay = null; return true; }
   if (UI.info) { UI.info = null; return true; }
   if (UI.menu != null) { UI.menu = null; return true; }
   if (UI.overlay) { UI.overlay = null; return true; }
@@ -3757,8 +3940,7 @@ function showItemInfo(it) {
   let l1 = D.name + ' ' + itemCost(G, t) + 'G: ' + D.desc;
   let l2 = D.joke;
   if (it.t) {
-    if (it.lvl === 0) l2 = 'Upgrade: ' + D.upName + '. ' + D.upDesc;
-    else if (it.lvl === 1) l2 = 'A: ' + D.ch[0].name + '. ' + D.ch[0].desc + ' B: ' + D.ch[1].name + '. ' + D.ch[1].desc;
+    if (it.lvl < 2) l2 = 'Tap Upgrade to see what the next level does.';
     else l2 = D.ch[it.ch].name + ': ' + D.ch[it.ch].desc + ' ' + D.joke;
     if (hasCounter(G, D.cat)) l1 += ' Countered: ' + COUNTERS[D.cat].name + '.';
   } else if (hasCounter(G, D.cat)) l2 = 'They have ' + COUNTERS[D.cat].name + ': ' + COUNTERS[D.cat].desc;
@@ -3848,19 +4030,32 @@ function drawWall(c, i, ch, px, py, it) {
   if (!lf) rect(px, py, 1, TS, INK);
   if (!rt) rect(px + TS - 1, py, 1, TS, INK);
   if (!dn) rect(px, py + TS - 1, TS, 1, INK);
-  if (!dn && !lf && (x * 3 + y * 5) % 4 === 0 && !(it && it.lvl === 2 && it.ch === 1)) { // a torch on the wall
+  if (!dn && !lf && (x * 3 + y * 5) % 4 === 0 && !(it && it.lvl === 2 && it.ch >= 1)) { // a torch on the wall
     drawTorch(px + 12, py + 15.5, UI.t, x * 3 + y);
   }
-  if (it && it.lvl === 2 && it.ch === 1) { rect(px + 7, py + (dn ? 10 : 17), 10, 2, INK); }
+  const v = it ? lookOf(it) : '';
+  if (v) {
+    const slit = (x0, col) => { rect(x0 - 1, py + 1, 5, 12, DUSK); rect(x0 - 1, py + 1, 5, 1, MIST); rect(x0, py + 2, 3, 10, INK); rect(x0 + 1, py + 3, 1, 8, col === MIST ? NIGHT : col); rect(x0, py + 11, 3, 1, col); };
+    if (v === 'L1') slit(px + 10, MIST);
+    else if (v === '0') { slit(px + 5, MIST); slit(px + 16, MIST); }
+    else if (v === '1') { slit(px + 10, MIST); for (const [a, b, w] of [[2, 2, 5], [16, 3, 6], [4, 9, 4], [17, 10, 4]]) { rect(px + a, py + b, w, 3, INK); rect(px + a, py + b, w - 1, 2, DUSK); rect(px + a, py + b, 2, 1, MIST); } }
+    else { slit(px + 10, ORANGE); rect(px + 11, py + 5, 1, 5, GOLD); drawFlame(px + 4, py + 11, UI.t, i, false); drawFlame(px + 20, py + 11, UI.t, i + 3, false); }
+  }
+}
+function kegLook(v) {   // an unlit keg: the plain picture, dressed like the clip
+  if (!v) return SI.keg;
+  const k = 'keg-' + v; if (FRAMES[k]) return FRAMES[k];
+  const L = LOOK.keg[v], c = paint(ART.trap.keg, null, L.c && swap(L.c)); if (L.d) L.d(pen(c.getContext('2d')), c.getContext('2d'), 0, c, 0);
+  return (FRAMES[k] = c);
 }
 function drawItem(it, i, ch, opt) {
   const px = ix(i) * TS, py = HUD_H + iy(i) * TS;
   opt = opt || {};
-  const c = opt.c || G;
+  const c = opt.c || G, v = lookOf(it);
   switch (it.t) {
     case 'wall': drawWall(c, i, ch, px, py, it); break;
     case 'water': {
-      put(trapImg('water', loopAt(ART.clips.water, UI.t)), px, py);
+      put(trapLook('water', loopAt(ART.clips.water, UI.t), 0, v), px, py);
       const wa = j => { const o = c.items[j]; return o && o.t === 'water'; }, x = ix(i), y = iy(i);
       if (!(y > 0 && wa(i - GW))) { rect(px, py, TS, 1, INK); rect(px, py + 1, TS, 2, NIGHT); for (let k = ((UI.t * 3) | 0) % 4; k < TS; k += 4) rect(px + k, py + 3, 2, 1, BLUE); }
       if (!(x > 0 && wa(i - 1))) rect(px, py, 1, TS, INK);
@@ -3870,38 +4065,38 @@ function drawItem(it, i, ch, opt) {
     }
     case 'pusher': {
       const rt = opt.rt, k = rt && rt.open > 0 ? 3 + Math.floor((0.3 - rt.open) * 12) : 0;
-      put(trapImg('pusher', clamp(k, 0, 6), it.dir), px, py);
+      put(trapLook('pusher', clamp(k, 0, 6), it.dir, v), px, py);
       break;
     }
     case 'vent': {   // the grille heats up, flares, then cools
       const rt = opt.rt, P = params(it), since = rt && rt.cd > 0 && G.phase === 'raid' ? P.every - rt.cd : 9;
       const k = !rt ? 0 : rt.open > 0 ? (rt.open > 0.15 ? 4 : 5) : rt.warm > 0 ? 1 + Math.min(2, Math.floor(rt.warm / BAL.ventWarm * 3)) : since < 0.45 ? 6 : since < 0.6 ? 7 : 0;
-      put(trapImg('vent', k, it.dir), px, py);
+      put(trapLook('vent', k, it.dir, v), px, py);
       break;
     }
     case 'chest': {
       const rt = opt.rt, twitch = !opt.open && (((UI.t + i * 1.7) % 5) < 0.12);      // the fake one gets impatient
       const k = opt.open && rt ? (rt.open > 0.52 ? 2 : rt.open > 0.14 ? 3 : rt.open > 0.07 ? 5 : 6) : twitch ? 1 : 0;
-      put(trapImg('chest', k), px, py);
+      put(trapLook('chest', k, 0, v), px, py);
       break;
     }
     case 'spikes': {
       const rt = opt.rt, since = rt ? params(it).rearm - rt.cd : 9;      // just fired: they jab up and sink back
-      put(trapImg('spikes', rt && rt.cd > 0 && since < 0.32 ? 2 + Math.floor(since * 16) % 5 : 0), px, py);
+      put(trapLook('spikes', rt && rt.cd > 0 && since < 0.32 ? (v ? Math.min(4, 2 + Math.floor(since * 16)) : 2 + Math.floor(since * 16) % 5) : v ? 4 : 0, 0, v), px, py);
       break;
     }
     case 'coil': {
       const rt = opt.rt, firing = rt && rt.open > 0;
-      put(trapImg('coil', firing ? 3 + ((UI.t * 20) | 0) % 2 : ((UI.t * 4 + i) | 0) % 3), px, py);
+      put(trapLook('coil', firing ? 3 + ((UI.t * 20) | 0) % 2 : ((UI.t * 4 + i) | 0) % 3, 0, v), px, py);
       break;
     }
     case 'oil': {
-      put(SI.oil, px, py);
+      put(trapLook('oil', 0, 0, v), px, py);
       const g = (UI.t * 0.8 + i * 0.29) % 3;        // a glint slides across the slick
       if (g < 1) { rect(px + 7 + g * 9, py + 10 + g * 2, 2, 0.5, MIST); rect(px + 7.5 + g * 9, py + 10.5 + g * 2, 1, 0.5, BONE); }
       break;
     }
-    case 'web': put(opt.burnt ? SI.webBurnt : trapImg('web', loopAt(ART.clips.web, UI.t * 0.5 + i * 0.37)), px, py); break;
+    case 'web': put(opt.burnt ? SI.webBurnt : trapLook('web', loopAt(ART.clips.web, UI.t * 0.5 + i * 0.37), 0, v), px, py); break;
     case 'keg': {
       if (opt.boomed) {
         put(SI.kegBurnt, px, py);
@@ -3911,15 +4106,17 @@ function drawItem(it, i, ch, opt) {
         break;
       }
       const lit = opt.fuse > 0, k = lit ? Math.min(4, Math.floor((1 - opt.fuse / (params(it).fuse || 1)) * 5)) : 0;
-      put(lit ? trapImg('keg', Math.max(0, k)) : SI.keg, px + (lit ? ((UI.t * 30) | 0) % 2 / 2 : 0), py);
+      put(lit ? trapLook('keg', Math.max(0, k), 0, v) : kegLook(v), px + (lit ? ((UI.t * 30) | 0) % 2 / 2 : 0), py);
       break;
     }
     case 'slime': case 'skeleton': case 'bat':
-      if (opt.mon !== false) { unitShadow(px, py, it.t === 'bat' ? 12 : 20); put(unitImg(it.t, 'idle', loopAt(ART.units[it.t].idle, UI.t + i * 0.3), 1), px - 6, py - 12 - (it.t === 'bat' ? 6 : 0)); }
+      if (opt.mon !== false) { unitShadow(px, py, it.t === 'bat' ? 12 : 20); 
+        const fig = (dx, dy, o) => put(unitImg(it.t, 'idle', loopAt(ART.units[it.t].idle, UI.t + i * 0.3 + o), 1, v), px - 6 + dx, py - 12 - (it.t === 'bat' ? 6 : 0) + dy);
+        if (it.t === 'bat' && v === '0') { fig(5, -5, 0.4); fig(-4, 3, 0); } else fig(0, 0, 0); }
       break;
-    default: if (SI[it.t]) put(SI[it.t], px, py);
+    default: if (SI[it.t]) put(trapLook(it.t, 0, 0, v), px, py);
   }
-  if (it.lvl > 0) for (let k = 0; k < it.lvl; k++) { rect(px + 18 - k * 6, py + 18, 6, 6, INK); rect(px + 19 - k * 6, py + 19, 4, 4, GOLD); rect(px + 19 - k * 6, py + 19, 4, 1, BONE); }
+  if (it.lvl > 0) for (let k = 0; k < it.lvl; k++) { rect(px + 20 - k * 3, py + 20, 4, 4, INK); rect(px + 21 - k * 3, py + 21, 2, 2, GOLD); }
   if (opt.disarmed) { line(px + 4, py + 4, px + 19, py + 19, MIST); line(px + 19, py + 4, px + 4, py + 19, MIST); }
 }
 function unitShadow(px, py, w) { rect(px + 12 - w / 2, py + 21, w, 3, INK); rect(px + 13 - w / 2, py + 20, w - 2, 1, INK); }
@@ -3984,10 +4181,10 @@ function unitSpot(u) {   // top left of the unit's tile-sized box
 function drawUnit(u, t) {
   const p = unitPose(u), bat = p.name === 'bat', [gx, gy] = unitSpot(u), px = gx, py = gy - (bat ? 6 : 0);
   const sx = px - 6 + (u.hurtT > 0 && !(u.k === 'm' && u.dead) ? (u.face < 0 ? 2 : -2) : 0), sy = py - 12;   // 36x36 figure, feet on the tile's bottom edge
-  if (u.k === 'm' && u.dead) { unitShadow(gx, gy, 24); put(lying(p.name, p.flip), px - 6, gy - 5); return; }   // a skeleton waiting to get up again
+  if (u.k === 'm' && u.dead) { unitShadow(gx, gy, 24); put(lying(p.name, p.flip, u.v), px - 6, gy - 5); return; }   // a skeleton waiting to get up again
   const inPit = u.k === 'h' && u.s.trap > 0 && u.s.pit != null;
   if (!inPit) unitShadow(gx, gy, bat ? 12 : p.name === 'slimelet' ? 14 : 20);
-  const img = unitImg(p.name, p.clip, p.i, p.flip, u.flash > 0 ? 'white' : u.k === 'm' && u.type === 'slime' && u.hot ? 'hot' : '', u.k === 'h' && !(u.flash > 0) ? woundStage(u) : 0);
+  const img = unitImg(p.name, p.clip, p.i, p.flip, u.flash > 0 ? 'white' : u.k === 'm' && u.type === 'slime' && u.hot && u.v !== '2' ? 'hot' : u.v || '', u.k === 'h' && !(u.flash > 0) ? woundStage(u) : 0);
   if (inPit) {      // down in the hole: below the rim only what fits inside it shows
     ctx.save(); ctx.beginPath(); ctx.rect(gx + 1, sy - 10, 22, gy + 6 - sy + 10); ctx.rect(gx + 3, gy + 6, 18, 15); ctx.clip(); put(img, sx, sy + 14); ctx.restore();
   } else put(img, sx, sy);
@@ -4023,7 +4220,7 @@ function drawFx(R, arena) {
       else line(f.x1 * TS, HUD_H + f.y1 * TS, f.x2 * TS, HUD_H + f.y2 * TS, f.col);
     } else if (f.type === 'die') {
       const hot = f.name.endsWith('Hot'), nm = hot ? f.name.slice(0, -3) : f.name; if (!ART.units[nm]) continue;
-      const pic = (white, clip, i) => unitImg(nm, clip || 'idle', i || 0, flip, white ? 'white' : hot ? 'hot' : '', !white && WOUNDS[nm] ? 3 : 0);
+      const pic = (white, clip, i) => unitImg(nm, clip || 'idle', i || 0, flip, white ? 'white' : hot ? 'hot' : f.look || '', !white && WOUNDS[nm] ? 3 : 0);
       const flip = f.face < 0 ? 1 : 0, gx = Math.round(f.x * TS - 12) + (f.spread || 0), gy = Math.round(HUD_H + f.y * TS - 12);
       const blinkOut = a > 0.7 && ((UI.t * 16) | 0) % 2;
       if (f.name.startsWith('slime')) {          // sinks into a puddle
@@ -4260,25 +4457,59 @@ function buildPanel() {
 function itemMenu(i) {
   const it = G.items[i], D = ITEMS[it.t];
   const x0 = GRID_W + 2, w = PW - 2;
+  if (UI.overlay === 'up') {
+    const cst = upgradeCost(it, G), poor = cst > G.gold;
+    button(x0, HUD_H, w, 44, UI.upSel == null ? ['Pick', 'a card'] : [poor ? 'Need' : 'Buy', cst + 'G'], { col: GOLD, primary: UI.upSel != null && !poor, disabled: UI.upSel == null || poor, tap: () => buyUpgrade(i) });
+    button(x0, VIEW_H - STRIP_H - 44, w, 44, 'Back', { icon: 'back', tap: () => { UI.overlay = null; } });
+    return;
+  }
   let y = HUD_H + 5;
   const lines = wrap(D.name, w - 10);
   lines.slice(0, 2).forEach(l => { text(l, x0 + 5, y, BONE); y += LH; });
   text('Level ' + (it.lvl + 1) + (it.lvl === 2 ? ' ' + D.ch[it.ch].name : ''), x0 + 5, y, GOLD); y += LH + 2;
   y = Math.max(y, HUD_H + 30);
   const bh = 33;
-  if (it.lvl === 0) {
-    const cst = upgradeCost(it, G);
-    button(x0, y, w, bh, ['Upgrade', cst + 'G'], { icon: 'up', disabled: cst > G.gold, tap: () => doUpgrade(i, null), long: () => showItemInfo(it) }); y += bh;
-  } else if (it.lvl === 1) {
-    const cst = upgradeCost(it, G);
-    for (let k = 0; k < 2; k++) {
-      button(x0, y, w, bh, [D.ch[k].name, cst + 'G'], { disabled: cst > G.gold, tap: () => doUpgrade(i, k),
-        long: () => { UI.info = { l1: D.ch[k].name + ': ' + D.ch[k].desc, l2: 'Level 2 is permanent for this item.', t: 5 }; } }); y += bh;
-    }
+  if (it.lvl < 2) {
+    button(x0, y, w, bh, ['Upgrade', upgradeCost(it, G) + 'G'], { icon: 'up', col: GOLD, tap: () => { UI.overlay = 'up'; UI.upSel = it.lvl === 0 ? 0 : null; UI.info = null; } }); y += bh;
   }
   if (D.dir) { button(x0, y, w, bh, 'Rotate', { icon: 'rot', tap: () => { rotateItem(G, i); routesDirty(); sfx('turn'); } }); y += bh; }
   button(x0, y, w, bh, ['Sell', '+' + sellValue(it, G) + 'G'], { icon: 'coin', tap: () => { sellItem(G, i); UI.menu = null; routesDirty(); sfx('sell'); if (UI.hint && G.night <= 2) advanceHint(); } }); y += bh;
   button(x0, VIEW_H - STRIP_H - bh, w, bh, 'Back', { icon: 'back', tap: () => { UI.menu = null; UI.info = null; } });
+}
+function buyUpgrade(i) { const it = G.items[i]; doUpgrade(i, it.lvl === 0 ? null : UI.upSel); UI.overlay = null; }
+const statText = (k, v) => (STATS[k][1] === '%' ? Math.round(v * 100) : v) + STATS[k][1];
+function drawUpgrade() {      // what the next level does, before any gold is spent
+  const i = UI.menu, it = G.items[i]; if (!it || it.lvl >= 2) { UI.overlay = null; return; }
+  const D = ITEMS[it.t], now = params(it), first = it.lvl === 0, cst = upgradeCost(it, G);
+  let y = box(first ? 'Upgrade ' + D.name : D.name + ': pick one');
+  text(first ? cst + 'G' : 'You keep it for good. ' + cst + 'G', GRID_W - 12, HUD_H + 11, cst > G.gold ? RED : MIST, 'right');
+  BTN.push({ x: 0, y: HUD_H, w: GRID_W, h: GH * TS, tap: () => {} });
+  const cards = first ? [{ name: 'Now', desc: D.desc, now: true, it }, { name: D.upName, desc: D.upDesc, it: { ...it, lvl: 1 } }] : D.ch.map((c, k) => ({ name: c.name, desc: c.desc, it: { ...it, lvl: 2, ch: k } }));
+  const cw = first ? 150 : 124, gap = first ? 24 : 6, x0 = Math.floor((GRID_W - (cards.length * cw + (cards.length - 1) * gap)) / 2), foot = first ? 38 : 10, h = GH * TS - 29 - foot;
+  cards.forEach((C, k) => {
+    const x = x0 + k * (cw + gap), sel = !C.now && UI.upSel === (first ? 0 : k), P = params(C.it);
+    rect(x, y, cw, h, sel ? NIGHT : INK); frame(x, y, cw, h, C.now ? SLATE : sel ? GOLD : DUSK); if (sel) frame(x + 1, y + 1, cw - 2, h - 2, BROWN);
+    // the item itself, standing on a bit of floor
+    const fx = x + Math.floor(cw / 2) - 20, fy = y + 5; rect(fx, fy, 40, 40, INK); rect(fx + 1, fy + 1, 38, 38, SLATE);
+    ctx.save(); ctx.beginPath(); ctx.rect(fx + 1, fy + 1, 38, 38); ctx.clip(); ctx.translate(fx + 8 - ix(i) * TS, fy + (ITEMS[it.t].monster ? 13 : 8) - HUD_H - iy(i) * TS);
+    drawItem(C.it, i, chapterOf(G.night), { c: { ...G, items: { [i]: C.it } } }); ctx.restore();
+    let yy = y + 49; text(C.name, x + cw / 2, yy, sel ? GOLD : BONE, 'center'); yy += LH + 2;
+    for (const l of wrap(C.desc, cw - 12)) { text(l, x + 6, yy, MIST); yy += LH; }
+    yy += 3;
+    for (const key in STATS) {
+      if (P[key] == null && now[key] == null) continue;
+      const a = now[key], b = P[key], same = a === b;
+      if (!C.now && same) continue;
+      if (yy + LH > y + h - 2) break;
+      const val = C.now || a == null ? statText(key, b) : statText(key, a).replace(/ tiles$/, '') + ' > ' + statText(key, b);
+      text(STATS[key][0], x + 6, yy, C.now ? DUSK : BONE); text(val, x + cw - 6, yy, C.now ? MIST : GOLD, 'right'); yy += LH;
+    }
+    if (!C.now) BTN.push({ x, y, w: cw, h, tap: () => { const n = first ? 0 : k; if (UI.upSel === n && !first) { if (cst <= G.gold) buyUpgrade(i); } else UI.upSel = n; } });
+  });
+  if (first) {
+    const ly = y + h + 4; text('Then choose one of these:', GRID_W / 2, ly, MIST, 'center');
+    text(D.ch.map(c => c.name).join('  /  '), GRID_W / 2, ly + LH + 2, BONE, 'center');
+  }
 }
 function doUpgrade(i, k) {
   const r = upgradeItem(G, i, k);
@@ -4917,6 +5148,7 @@ function render() {
   drawWipe();
   if (UI.overlay === 'book') drawBook();
   if (UI.overlay === 'perk' && G.offer) drawPerkPick();
+  if (UI.overlay === 'up') drawUpgrade();
   if (UI.overlay === 'boss') drawBossSheet();
   if (UI.overlay === 'menu') drawMenu();
   if (UI.overlay === 'restart') drawConfirm('Restart the whole chapter?', () => { restartChapter(G); R = null; UI.overlay = null; UI.hintKey = ''; setPhase('scout'); say('Chapter restarted.', MIST); });
