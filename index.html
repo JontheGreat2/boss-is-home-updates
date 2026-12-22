@@ -18,7 +18,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
 <div id="inset"></div>
 <canvas id="game" width="484" height="264"></canvas>
 <script>
-const GAME_V = 8;
+const GAME_V = 9;
 'use strict';
 // ============================================================
 // THE BOSS IS HOME — data tables (balance lives here)
@@ -42,22 +42,23 @@ const BAL = {
   // Boss fight (arena units are tiles; times in seconds)
   bossSpd: 3.0, bossR: 0.55,
   cleaveDmg: 8, cleaveCd: 3, cleaveWind: 0.22, cleaveRange: 1.9, cleaveArc: 1.35,
-  slamDmg: 5, slamCd: 7, slamWind: 0.4, slamR: 2.4, slamStun: 1.8, waveDmg: 8, waveSpd: 9, waveLen: 7, chillTime: 5,
+  slamDmg: 7, slamCd: 7, slamWind: 0.4, slamR: 2.4, slamStun: 1.8, waveDmg: 8, waveSpd: 9, waveLen: 7, chillTime: 5,
   summonCd: 13, summonHp: 20, summonAtk: 3,
   teaCd: 6, teaWind: 0.36, teaDmg: 14, teaR: 1.25, teaSpd: 11, teaSlow: 4,
   breathCd: 11, breathWind: 0.45, breathR: 4.4, breathArc: 0.42, breathT: 0.6, breathDmg: 3,
-  swoopCd: 7, swoopWind: 0.3, swoopLen: 5, swoopSpd: 12, swoopDmg: 12, swoopR: 1.15,
-  roarCd: 13, roarWind: 0.35, roarR: 3.2, roarPush: 2.4, roarWeak: 5,
+  swoopCd: 7, swoopWind: 0.3, swoopLen: 5, swoopSpd: 12, swoopDmg: 13, swoopR: 1.15,
+  roarCd: 10, roarWind: 0.35, roarR: 3.6, roarPush: 2.4, roarWeak: 6, roarDmg: 7,
   wakeHp: 0.5, stompStun: 1, wakeNight: 6, stompNight: 12,
   heroWind: 0.7, arenaDmg: 1.5, mageWind: 0.95, arenaCdMult: 1.1, mageBlast: 1.1,
   heroSpawnGap: 1.1, heroHpPerLvl: 0.07, heroAtkPerLvl: 0.05, champHp: 1.6,
+  wary: [1, 1, 0.75, 0.55, 0.4],   // damage a trap still does on a tile that has hurt them this many nights running (combos ignore it)
   memTtl: 2, memBase: 3, memPerPain: 0.2, memMax: 8,
   knownCost: 0, fireCost: 8, carefulMult: 0.5, carefulDodge: 0.5, memCareful: 0.7,
-  shovedMult: 1.5, shovedTime: 1.2, comboBypass: 0.5,
+  shovedMult: 1.75, shovedTime: 1.2, comboBypass: 0.6, liveMult: 1.5, dampMult: 1.4, coldMult: 2,
   burnDps: 4, burnTime: 3, groundFire: 4, groundFireDps: 8, webBurn: 1.2, ventWarm: 0.35,
   lavaDmg: 20, poisonTime: 4, freezeTime: 2.5, shatterMult: 1.5, scareTime: 2, aimR: 0.75, tinkerEvery: 12, coggEvery: 5, hardyHp: 1.2,
   endlessPrice: 3.4, aggro: 4, batAggro: 7,
-  sellRate: 0.5, moveRate:0.25, maxCounters: 3, learnMin: 10,
+  sellRate: 0.5, deadRate: 0.5, moveRate:0.25, maxCounters: 3, learnMin: 10,
   fleeCoward: 0.4, fleeAlone: 0.25,
   healEvery: 3, healAmt: 9, shieldEvery: 8,
   detect: 2, chestLure: 6, wetTime: 3, raidCap: 240,
@@ -86,20 +87,20 @@ const RARITY = {
 };
 const PERKS = {
   reach:    { r:'rare', name:'Long Arms',      desc:'Your Cleave is larger. It reaches almost a tile further.' },
-  barge:    { r:'rare', name:'Shoulder Barge', desc:'Your Slam throws heroes back two tiles.' },
-  lunge:    { r:'epic', name:'Lunge',          desc:'Your Cleave starts with a leap at the target.' },
-  wind:     { r:'legendary', name:'Second Wind',    desc:'Once a night, get back up with 25 HP.' },
+  barge:    { r:'rare', name:'Shoulder Barge', desc:'Your Slam throws heroes back two tiles. 4 more damage.' },
+  lunge:    { r:'rare', name:'Lunge', desc:'Your Cleave starts with a leap. 2 more damage.' },
+  wind:     { r:'legendary', name:'Second Wind', desc:'Once a night, get back up with 40 HP.' },
   blood:    { r:'rare', name:'Bloodlust',      desc:'Each hero you finish heals you 8.' },
-  riposte:  { r:'epic', name:'Riposte',        desc:'Dodge a wind-up and that hero is stunned.' },
-  doorman:  { r:'rare', name:'Doorman',        desc:'Heroes entering your room are stunned 2s.' },
-  sink:     { r:'epic', name:'Under the Sink', desc:'You summon 3 slimes, not 2. They burn heroes.' },
+  riposte:  { r:'epic', name:'Riposte', desc:'Dodge a wind-up and that hero is stunned and takes 6.' },
+  doorman:  { r:'rare', name:'Doorman', desc:'Heroes entering your room are stunned 1.5s.' },
+  sink:     { r:'legendary', name:'Under the Sink', desc:'You summon 3 slimes, not 2. They burn heroes.' },
   hide:     { r:'common', name:'Thick Hide',     desc:'Take 25% less damage in your room.' },
   trigger:  { r:'common', name:'Hair Trigger',   desc:'Traps re-arm 40% faster.' },
   grudge:   { r:'rare', name:'Bad Memories',   desc:'Remembered tiles last 3 nights and scare more.' },
   theory:   { r:'legendary', name:'Combo Theory',   desc:'Combos ignore counters. First of each pays 10G.' },
   recycle:  { r:'epic', name:'Recycler',       desc:'Sell anything for its full price.' },
-  quiet:    { r:'rare', name:'Quiet Floors',   desc:'Rogues spot traps 1 tile ahead, not 2.' },
-  spring:   { r:'rare', name:'Big Spring',     desc:'Pushers shove further. Shoved heroes wobble longer.' },
+  quiet:    { r:'common', name:'Quiet Floors',   desc:'Rogues spot traps 1 tile ahead, not 2.' },
+  spring:   { r:'rare', name:'Big Spring', desc:'Pushers shove further and hit twice as hard.' },
   contagion:{ r:'epic', name:'Contagion',      desc:'Burning heroes set their neighbours alight.' },
   trade:    { r:'common', name:'Trade Discount', desc:'Items and upgrades cost 15% less.' },
   terror:   { r:'common', name:'Night Terrors',  desc:'Start each raid with 2 Dread.' },
@@ -109,68 +110,70 @@ const PERKS = {
   master:   { r:'legendary', name:'Master Lever',   desc:'Lever also fires every trap next to it.' },
   union:    { r:'legendary', name:'Union Rules',    desc:'Dead monsters come back next night, free.' },
   farm:     { r:'common', name:'Slime Farm',     desc:'Slimes split into one more piece, and are tougher.' },
-  bones:    { r:'rare', name:'Bone Tired',     desc:'Skeletons get up once more. Hammers cost one life.' },
+  bones:    { r:'common', name:'Bone Tired',     desc:'Skeletons get up once more. Hammers cost one life.' },
   frenzy:   { r:'rare', name:'Feeding Frenzy', desc:'Each new combo in a raid gives 1 Dread.' },
   heavy:    { r:'common', name:'Heavy Hands',    desc:'Your Cleave deals 11 damage instead of 8.' },
-  quick:    { r:'common', name:'Quick Hands',    desc:'All your attacks recharge 20% faster.' },
+  quick:    { r:'rare', name:'Quick Hands', desc:'All your attacks recharge 20% faster.' },
   tea:      { r:'rare', name:'Strong Tea',     desc:'All lost HP comes back after each night.' },
   bricks:   { r:'common', name:'Cheap Bricks',   desc:'Walls cost 2G.' },
   jumpy:    { r:'common', name:'Jumpy Guests',   desc:'Traps deal 10% more damage.' },
-  savings:  { r:'rare', name:'Savings',        desc:'Earn 10% interest on unspent gold. Up to 40G.' },
-  amnesia:  { r:'legendary', name:'Selective Memory', desc:'Heroes can only hold two counters.' },
-  pocket:   { r:'common', name:'Pocket Money',   desc:'Every night won pays 15G more.' },
-  feeder:   { r:'epic', name:'Night Feeder',   desc:'Heal 5 HP whenever a hero dies anywhere.' },
+  savings:  { r:'rare', name:'Savings',        desc:'Earn 15% interest on unspent gold. Up to 60G.' },
+  amnesia:  { r:'legendary', name:'Selective Memory', desc:'Heroes can only hold one counter.' },
+  pocket:   { r:'common', name:'Pocket Money',   desc:'Every night won pays 20G more.' },
+  feeder:   { r:'epic', name:'Night Feeder', desc:'Heal 8 HP whenever a hero dies anywhere.' },
   freelever:{ r:'epic', name:'Spare Lever',    desc:'Your first Dread each raid is free.' },
   reign:    { r:'legendary', name:'Reign of Terror', desc:'Start raids with full Dread. Kills give 2.' },
   // these change what the boss's own attacks do
-  shaker:   { r:'rare', name:'Ground Shaker',  desc:'Your Slam is larger. It reaches a tile further.' },
-  hotclaws: { r:'legendary', name:'Hot Claws',      desc:'Your Cleave sets heroes on fire. 12 extra damage.' },
-  untrimmed:{ r:'common', name:'Untrimmed Claws', desc:'Your Cleave makes heroes bleed for 6 extra damage.' },
-  slippers: { r:'rare', name:'Cold Slippers',  desc:'Your Slam freezes the floor. Heroes walk at half speed.' },
+  shaker:   { r:'rare', name:'Ground Shaker',  desc:'Your Slam is larger. A tile further, and 2 more damage.' },
+  hotclaws: { r:'legendary', name:'Hot Claws', desc:'Your Cleave sets heroes on fire. 12 extra damage.' },
+  untrimmed: { r:'rare', name:'Untrimmed Claws', desc:'Your Cleave makes heroes bleed for 4 extra damage.' },
+  slippers: { r:'rare', name:'Cold Slippers', desc:'Your Slam freezes the floor. Heroes move and hit at half speed.' },
   shockwave:{ r:'epic', name:'Shockwave', desc:'Your Cleave sends a wave across the room. 8 damage.' },
   aftershock:{ r:'epic', name:'Aftershock', desc:'Your Slam hits a second time. Same circle, same damage.' },
   overfed:  { r:'common', name:'Overfed Slimes', desc:'Slimes you summon have 35 HP instead of 20.' },
   // the attacks he learned later
-  kettle:   { r:'rare', name:'Full Kettle',    desc:'You throw a second mug of Hot Tea at someone else.' },
-  dragon:   { r:'epic', name:'Dragon Blood',   desc:'Your Fire Breath is longer and much wider.' },
+  kettle:   { r:'epic', name:'Full Kettle', desc:'You throw a second mug of Hot Tea at someone else.' },
+  dragon:   { r:'epic', name:'Dragon Blood',   desc:'Your Fire Breath is longer, much wider and deals 6 more.' },
   updraft:  { r:'rare', name:'Tailwind',       desc:'Your Swoop goes two tiles further and stuns for 1.5s.' },
-  builders: { r:'common', name:'Builder\'s Tea',  desc:'Your Hot Tea deals 20 damage instead of 14.' },
+  builders: { r:'common', name:'Builder\'s Tea', desc:'Your Hot Tea deals 18 damage instead of 14.' },
   puddle:   { r:'epic', name:'Spilt Tea',      desc:'Your Hot Tea leaves a scalding puddle for 4s.' },
-  teabreak: { r:'rare', name:'Tea Break',      desc:'Heals you 4 for each hero your Hot Tea scalds.' },
+  teabreak: { r:'rare', name:'Tea Break', desc:'Heals you 5 for each hero your Hot Tea scalds.' },
   sauce:    { r:'common', name:'Hot Sauce',      desc:'Heroes lit by your Fire Breath burn twice as long.' },
-  pilot:    { r:'legendary', name:'Pilot Light', desc:'If a burning hero falls in your room, Fire Breath is ready again.' },
-  toecaps:  { r:'common', name:'Steel Toecaps',  desc:'Your Swoop deals 18 damage instead of 12.' },
-  rightway: { r:'rare', name:'Right of Way',   desc:'Your Swoop throws heroes three tiles aside.' },
-  loop:     { r:'epic', name:'Return Flight',  desc:'Your Swoop turns round and flies back again.' },
-  morning:  { r:'common', name:'Morning Voice',  desc:'Your Roar weakens heroes for 10s instead of 5.' },
+  pilot:    { r:'legendary', name:'Pilot Light', desc:'Fire Breath recharges in half the time. A burning hero falling readies it.' },
+  toecaps:  { r:'common', name:'Steel Toecaps', desc:'Your Swoop deals 17 damage instead of 13.' },
+  rightway: { r:'rare', name:'Right of Way', desc:'Your Swoop throws heroes three tiles aside. 5 more damage.' },
+  loop:     { r:'epic', name:'Return Flight', desc:'Your Swoop turns round and flies back for half damage.' },
+  morning:  { r:'common', name:'Morning Voice',  desc:'Your Roar weakens heroes for 12s instead of 6.' },
   // for the whole fight
   routine:  { r:'epic', name:'Full Routine',   desc:'An attack that differs from your last deals 25% more.' },
-  strides:  { r:'common', name:'Long Strides',   desc:'You walk 25% faster in your room.' },
+  strides:  { r:'common', name:'Long Strides', desc:'You walk 30% faster in your room.' },
   mood:     { r:'legendary', name:'Bad Mood',  desc:'Below 50 HP, your attacks recharge twice as fast.' },
   // for the dungeon
   fee:      { r:'common', name:'Entry Fee',      desc:'Every night won, each visiting hero pays 3G.' },
-  welcome:  { r:'rare', name:'Warm Welcome',   desc:'The first trap to hit each hero deals double damage.' },
-  salt:     { r:'rare', name:'Salt',           desc:'Heroes below half HP take 25% more from traps.' },
-  snack:    { r:'common', name:'Midnight Snack', desc:'A monster that finishes a hero heals fully.' },
-  infamy:   { r:'legendary', name:'Bad Reputation', desc:'Every hero arrives with 15% less HP.' },
+  welcome:  { r:'epic', name:'Warm Welcome', desc:'The first trap to hit each hero deals double damage.' },
+  salt:     { r:'common', name:'Salt', desc:'Heroes below half HP take 40% more from traps.' },
+  snack:    { r:'common', name:'Midnight Snack', desc:'A monster that hurts a hero heals 2. Finishing one heals it fully.' },
+  infamy:   { r:'legendary', name:'Bad Reputation', desc:'Every hero arrives with 20% less HP.' },
   // roar, Dread powers and the later arrivals
-  lungs:    { r:'rare', name:'Big Lungs',      desc:'Your Roar fills the whole room.' },
-  opera:    { r:'epic', name:'Opera Voice',    desc:'Your Roar also deals 10 damage.' },
+  lungs:    { r:'common', name:'Big Lungs', desc:'Your Roar fills the whole room and is ready 3s sooner.' },
+  opera:    { r:'epic', name:'Opera Voice',    desc:'Your Roar deals 10 more damage.' },
   spite:    { r:'rare', name:'Spite',          desc:'Below 40 HP, your attacks deal half again as much.' },
   boots:    { r:'common', name:'Work Boots',   desc:'Stomp also deals 6 damage to every hero.' },
   bell:     { r:'epic', name:'Dinner Bell',    desc:'Wake brings monsters back at full health.' },
   wages:    { r:'common', name:'Fair Wages',   desc:'Monsters have 20% more health.' },
-  teeth:    { r:'common', name:'Sharp Teeth',  desc:'Monsters deal 15% more damage.' },
+  teeth:    { r:'common', name:'Sharp Teeth', desc:'Monsters deal 25% more damage.' },
   venom:    { r:'rare', name:'Strong Venom',   desc:'Poison lasts twice as long.' },
-  icy:      { r:'rare', name:'Black Ice',      desc:'Frozen heroes stay frozen 1.5s longer.' },
-  bulbs:    { r:'epic', name:'Spare Chain',    desc:'Each chandelier can fall twice a night.' },
-  stock:    { r:'common', name:'Old Stock',    desc:'Upgrades cost 20% less.' },
+  icy:      { r:'common', name:'Black Ice', desc:'Frozen heroes stay frozen 2s longer.' },
+  bulbs:    { r:'rare', name:'Spare Chain', desc:'Each chandelier can fall twice a night.' },
+  stock:    { r:'common', name:'Old Stock',    desc:'Upgrades cost 25% less.' },
   movers:   { r:'common', name:'Moving Day',   desc:'Moving anything is always free.' },
-  tips:     { r:'common', name:'Tip Jar',      desc:'Every hero slain pays 4G more.' },
+  tips:     { r:'common', name:'Tip Jar',      desc:'Every hero slain pays 6G more.' },
   estate:   { r:'legendary', name:'Inheritance', desc:'Every night won pays 50G more.' },
   echo:     { r:'legendary', name:'Echo',      desc:'Vents, coils, iceboxes and arrow slits fire twice.' },
 };
 const PERK_ORDER = Object.keys(PERKS);
+// perks about one item wait until it is in the shop
+const PERK_ITEM = { spring: 'pusher', bones: 'skeleton', bulbs: 'lamp', icy: 'icebox', venom: 'spider', echo: 'vent', contagion: 'vent' };
 const PERK_MOVE = { reach: 'cleave', lunge: 'cleave', heavy: 'cleave', hotclaws: 'cleave', untrimmed: 'cleave', shockwave: 'cleave', barge: 'slam', shaker: 'slam', slippers: 'slam', aftershock: 'slam', sink: 'summon', overfed: 'summon', lungs: 'roar', opera: 'roar', kettle: 'tea', dragon: 'breath', updraft: 'swoop', builders: 'tea', puddle: 'tea', teabreak: 'tea', sauce: 'breath', pilot: 'breath', toecaps: 'swoop', rightway: 'swoop', loop: 'swoop', morning: 'roar' };   // the attack a perk belongs to
 // boss level when starting a campaign at a later chapter (picks are made on the spot)
 const CHAPTER_START_LVL = [1, 5, 9, 12, 14];
@@ -182,7 +185,7 @@ const STATS = {
   slit:['Arrow damage',''], slitEvery:['Shoots every','s'], dmg:['Damage',''], bite:['Bite',''], fall:['Fall damage',''], flare:['Fire damage',''],
   every:['Fires in','s'], rearm:['Resets in','s'], len:['Flame',' tiles'], reach:['Reach',' tiles'], dist:['Shoves',' tiles'], push:['Throws',' tiles'],
   r:['Blast',' tiles'], hold:['Holds for','s'], cap:['Room for',''], distract:['Dazes for','s'], slow:['Slows','%'], wetSlow:['Slows','%'], burn:['Burns for','s'],
-  chillT:['Chills for','s'], poison:['Poison','/s'], poisonT:['Poison lasts','s'], puff:['Cloud',' tiles'], venom:['Poison','/s'],
+  hit:['Damage',''], chillT:['Chills for','s'], poison:['Poison','/s'], poisonT:['Poison lasts','s'], puff:['Cloud',' tiles'], venom:['Poison','/s'],
 };
 const ITEMS = {
   wall:    { name:'Wall', cost:5, block:true, cat:'wall', unlock:0,
@@ -192,59 +195,59 @@ const ITEMS = {
              ch:[{id:'cross', name:'Crossfire', desc:'Two bows. Much harder hits.', p:{slit:7}},
                  {id:'rubble', name:'Rubble', desc:'Heroes beside it walk 30% slower.', p:{rubble:0.3}},
                  {id:'embers', name:'Fire arrows', desc:'Arrows set heroes burning. Burning heroes light oil and webs.', p:{fireArrow:1}}] },
-  spikes:  { name:'Spikes', cost:15, cat:'spikes', unlock:0,
-             desc:'12 dmg when stepped on.', joke:'Pointy. Honest work.',
-             lv:[{dmg:12, rearm:0.6}, {dmg:17, rearm:0.3}], up:[8, 14], upName:'Longer spikes', upDesc:'Hits harder and resets sooner.',
+  spikes:  { name:'Spikes', cost:17, cat:'spikes', unlock:0,
+             desc:'11 dmg when stepped on.', joke:'Pointy. Honest work.',
+             lv:[{dmg:11, rearm:1}, {dmg:16, rearm:0.5}], up:[8, 14], upName:'Longer spikes', upDesc:'Hits harder and resets sooner.',
              ch:[{id:'barbed', name:'Barbed', desc:'Victims bleed 3 damage a second for 4s.', p:{bleed:3}},
-                 {id:'rusty', name:'Rusty', desc:'Victims hit 30% weaker for 6s.', p:{weaken:6}},
-                 {id:'launcher', name:'Launcher', desc:'Throws the victim back 2 tiles, into whatever is there.', p:{toss:2, rearm:6}}] },
-  slime:   { name:'Slime', cost:20, cat:'slime', unlock:0, monster:true,
-             desc:'20 HP, 4 atk. Splits once.', joke:'Lives under the sink. Hates guests.',
-             lv:[{hp:20, atk:4, spd:1.2, split:2, cd:1.2}, {hp:30, atk:5}], up:[10, 15], upName:'Well fed', upDesc:'Bigger, tougher and stronger.',
-             ch:[{id:'sticky', name:'Sticky', desc:'Hits slow heroes 40%.', p:{sticky:0.4}},
+                 {id:'rusty', name:'Rusty', desc:'Victims hit 30% weaker for 8s.', p:{weaken:8}},
+                 {id:'launcher', name:'Launcher', desc:'Throws the victim back 2 tiles, into whatever is there.', p:{toss:2, rearm:2.5}}] },
+  slime:   { name:'Slime', cost:18, cat:'slime', unlock:0, monster:true,
+             desc:'24 HP, 5 atk. Splits once.', joke:'Lives under the sink. Hates guests.',
+             lv:[{hp:24, atk:5, spd:1.2, split:2, cd:1.2}, {hp:38, atk:7}], up:[10, 15], upName:'Well fed', upDesc:'Bigger, tougher and stronger.',
+             ch:[{id:'sticky', name:'Sticky', desc:'Hits slow heroes 50%. Has 12 more HP.', p:{sticky:0.5, hp:50}},
                  {id:'swarm', name:'Swarm', desc:'Splits into three small slimes.', p:{split:3}},
                  {id:'molten', name:'Molten', desc:'Always on fire. Lights oil, burns heroes, +2 attack.', p:{hot:1}}] },
   oil:     { name:'Oil', cost:10, cat:'oil', unlock:1,
              desc:'Slows heroes. Flammable.', joke:'Cooking oil. Never cleaned up.',
              lv:[{slow:0.4, burn:4}, {slow:0.55}], up:[6, 9], upName:'Thick oil', upDesc:'Heroes wade through it slower.',
-             ch:[{id:'pitch', name:'Pitch', desc:'Once lit, it burns twice as long.', p:{burn:8}},
+             ch:[{id:'pitch', name:'Pitch', desc:'Burns three times as long once lit.', p:{burn:12}},
                  {id:'slick', name:'Slick', desc:'Heroes slide one tile onward.', p:{slick:1}},
-                 {id:'tar', name:'Grasping tar', desc:'Grabs each hero once and holds them 2.5s.', p:{glue:2.5}}] },
+                 {id:'tar', name:'Grasping tar', desc:'Grabs each hero once and holds them 3.5s.', p:{glue:3.5}}] },
   vent:    { name:'Flame vent', cost:35, block:true, cat:'fire', dir:true, unlock:2,
              desc:'8 fire dmg along 3 tiles every 2s.', joke:'The boiler. Still not fixed.',
-             lv:[{dmg:8, every:2, len:3}, {dmg:11, len:4}], up:[14, 19], upName:'Hotter', upDesc:'A stronger, longer flame.',
-             ch:[{id:'long', name:'Long flame', desc:'Reaches halfway across the room.', p:{len:7}},
+             lv:[{dmg:8, every:2, len:3}, {dmg:12, len:4}], up:[14, 19], upName:'Hotter', upDesc:'A stronger, longer flame.',
+             ch:[{id:'long', name:'Long flame', desc:'Reaches halfway across the room. Fires sooner.', p:{len:7, every:1.6}},
                  {id:'sear', name:'Sear', desc:'Heroes keep burning after the flame.', p:{sear:1}},
                  {id:'double', name:'Two-way', desc:'Fires out of the back as well.', p:{back:1}}] },
   pusher:  { name:'Pusher', cost:20, block:true, cat:'push', dir:true, unlock:3,
-             desc:'Shoves a hero 2 tiles.', joke:'For guests who linger.',
-             lv:[{dist:2, every:2}, {dist:3}], up:[10, 15], upName:'Strong spring', upDesc:'Shoves heroes further.',
+             desc:'Shoves a hero 2 tiles. 2 damage.', joke:'For guests who linger.',
+             lv:[{dist:2, every:2.5, hit:2}, {dist:3, hit:4}], up:[10, 15], upName:'Strong spring', upDesc:'Shoves harder and further.',
              ch:[{id:'slam', name:'Slam', desc:'Shoved into a wall: 10 damage and a 1s stun.', p:{slam:10}},
-                 {id:'twin', name:'Long arm', desc:'Also shoves heroes two tiles away.', p:{reach:2}},
-                 {id:'hook', name:'Hook', desc:'Grabs heroes 2 or 3 tiles away and drags them in.', p:{hook:1, reach:3, every:4}}] },
+                 {id:'twin', name:'Long arm', desc:'Also shoves heroes two tiles away. Resets faster.', p:{reach:2, every:1.4, hit:6}},
+                 {id:'hook', name:'Hook', desc:'Grabs heroes 2 or 3 tiles away and drags them in. 12 damage.', p:{hook:1, reach:3, every:2.5, hit:12}}] },
   pit:     { name:'Pit', cost:25, cat:'pit', unlock:4,
              desc:'Holds a hero for 6s.', joke:'Was going to be a pond.',
-             lv:[{hold:6, fall:8, cap:1}, {hold:8, fall:12}], up:[10, 15], upName:'Deeper', upDesc:'A longer drop and a longer climb.',
+             lv:[{hold:6, fall:8, cap:1}, {hold:8, fall:15}], up:[10, 15], upName:'Deeper', upDesc:'A longer drop and a longer climb.',
              ch:[{id:'spiked', name:'Spiked pit', desc:'4 damage a second while they are stuck.', p:{pitDps:4}},
                  {id:'wide', name:'Wide pit', desc:'Room for two heroes at once.', p:{cap:2}},
                  {id:'chute', name:'Trapdoor', desc:'Drops each hero back at the front door, once.', p:{chute:1, hold:3}}] },
   chest:   { name:'Fake chest', cost:20, cat:'chest', unlock:6,
              desc:'Lures greedy heroes. Bites 15.', joke:'Contains teeth. Says gold.',
-             lv:[{bite:15, distract:3, rearm:8}, {bite:22, distract:4}], up:[10, 15], upName:'More teeth', upDesc:'A harder bite. Victims stay dazed longer.',
+             lv:[{bite:15, distract:3, rearm:8}, {bite:24, distract:4}], up:[10, 15], upName:'More teeth', upDesc:'A harder bite. Victims stay dazed longer.',
              ch:[{id:'hungry', name:'Hungry', desc:'Hangs on to its victim for 2s.', p:{hold:2}},
                  {id:'gilded', name:'Gilded', desc:'Lures every hero nearby, not just greedy ones.', p:{gilded:1}},
                  {id:'firework', name:'Firework', desc:'Bursts into flame. Burns the victim, lights oil and kegs beside it.', p:{burst:1}}] },
-  skeleton:{ name:'Skeleton', cost:35, cat:'skeleton', unlock:7, monster:true,
-             desc:'30 HP, 6 atk. Revives once.', joke:'Former guest. Now staff.',
-             lv:[{hp:30, atk:6, spd:1.0, revive:1, cd:1.1}, {hp:40, atk:7, spd:1.2}], up:[14, 19], upName:'Polished', upDesc:'Tougher, stronger, quicker. Gets a helmet.',
+  skeleton:{ name:'Skeleton', cost:32, cat:'skeleton', unlock:7, monster:true,
+             desc:'38 HP, 7 atk. Revives once.', joke:'Former guest. Now staff.',
+             lv:[{hp:38, atk:7, spd:1.0, revive:1, cd:1.1}, {hp:54, atk:9, spd:1.2}], up:[14, 19], upName:'Polished', upDesc:'Tougher, stronger, quicker. Gets a helmet.',
              ch:[{id:'shield', name:'Shield', desc:'Takes 40% less damage.', p:{armor:0.4}},
                  {id:'archer', name:'Archer', desc:'Shoots from 3 tiles away.', p:{range:3}},
                  {id:'brittle', name:'Volatile', desc:'Bursts when it falls for good: 14 damage to heroes nearby.', p:{boneBurst:14}}] },
-  water:   { name:'Water', cost:10, cat:'water', unlock:9,
+  water:   { name:'Water', cost:8, cat:'water', unlock:9,
              desc:'Puts out fire. Conducts shock.', joke:'The cellar floods anyway.',
-             lv:[{}, {wetSlow:0.2}], up:[6, 9], upName:'Deep', upDesc:'Heroes wade through it slower.',
-             ch:[{id:'cold', name:'Cold', desc:'Wet heroes attack 30% slower.', p:{chill:0.3}},
-                 {id:'brine', name:'Brine', desc:'Shocks through this water do 50% more.', p:{brine:1.5}},
+             lv:[{}, {wetSlow:0.35}], up:[5, 9], upName:'Deep', upDesc:'Heroes wade through it slower.',
+             ch:[{id:'cold', name:'Cold', desc:'Wet heroes attack half as fast.', p:{chill:0.5}},
+                 {id:'brine', name:'Brine', desc:'Shocks through this water do double damage.', p:{brine:2}},
                  {id:'eels', name:'Eels', desc:'5 shock damage to anyone who steps in.', p:{eels:5}}] },
   coil:    { name:'Shock coil', cost:40, block:true, cat:'shock', unlock:12,
              desc:'10 shock to the nearest hero every 3s.', joke:'Wiring by the previous owner.',
@@ -252,53 +255,53 @@ const ITEMS = {
              ch:[{id:'arc', name:'Arc', desc:'Jumps to a second hero.', p:{arc:1}},
                  {id:'stun', name:'Stun', desc:'Freezes the target for 1s.', p:{stun:1}},
                  {id:'storm', name:'Storm', desc:'Hits every hero in range at once, but slower.', p:{storm:1, every:4.5}}] },
-  bat:     { name:'Bat', cost:25, cat:'bat', unlock:14, monster:true,
-             desc:'10 HP, 4 atk. Fast. Hunts the back row.', joke:'Lives in the attic. Rent free.',
-             lv:[{hp:10, atk:4, spd:2.6, fly:1, cd:0.8}, {hp:15, atk:5}], up:[10, 15], upName:'Tough bat', upDesc:'Tougher, with a harder bite.',
+  bat:     { name:'Bat', cost:22, cat:'bat', unlock:14, monster:true,
+             desc:'16 HP, 5 atk. Fast. Hunts the back row.', joke:'Lives in the attic. Rent free.',
+             lv:[{hp:16, atk:5, spd:2.6, fly:1, cd:0.8}, {hp:26, atk:6}], up:[10, 15], upName:'Tough bat', upDesc:'Tougher, with a harder bite.',
              ch:[{id:'pair', name:'Pair', desc:'Comes with a friend.', p:{pair:1}},
-                 {id:'screech', name:'Screech', desc:'Bites daze heroes 1.5s. They miss traps.', p:{screech:1.5}},
-                 {id:'vampire', name:'Vampire', desc:'Each bite heals it 4 and you 1. Up to 15 for you a night.', p:{vampire:1}}] },
+                 {id:'screech', name:'Screech', desc:'Bites daze heroes 2.5s. They miss traps.', p:{screech:2.5, atk:8}},
+                 {id:'vampire', name:'Vampire', desc:'Each bite heals it 7 and you 1. Up to 15 for you a night.', p:{vampire:1}}] },
   web:     { name:'Cobweb', cost:10, cat:'web', unlock:5,
              desc:'Holds a hero 2s. Fire burns it at once.', joke:'Nobody has dusted since 1340.',
-             lv:[{hold:2, rearm:4, flare:8}, {hold:3, flare:10}], up:[6, 9], upName:'Thick web', upDesc:'Holds longer and burns hotter.',
-             ch:[{id:'dry', name:'Dry silk', desc:'Goes up in a much bigger flame.', p:{flare:16}},
-                 {id:'quick', name:'Quick weave', desc:'Catches the next hero almost at once.', p:{rearm:1}},
+             lv:[{hold:2, rearm:4, flare:8}, {hold:3, flare:14}], up:[6, 9], upName:'Thick web', upDesc:'Holds longer and burns hotter.',
+             ch:[{id:'dry', name:'Dry silk', desc:'Goes up in a much bigger flame.', p:{flare:26}},
+                 {id:'quick', name:'Quick weave', desc:'Catches the next hero at once, and holds for 4s.', p:{rearm:0.5, hold:4}},
                  {id:'spider', name:'Spider', desc:'A spider bites whoever is stuck: 5 damage a second.', p:{webDps:5}}] },
-  keg:     { name:'Powder keg', cost:25, block:true, cat:'blast', unlock:10,
-             desc:'Explodes when fire reaches it: 20 dmg, shoves.', joke:'Labelled flour. It is not flour.',
-             lv:[{dmg:20, r:1, fuse:0.5, push:1}, {dmg:26, push:2}], up:[10, 15], upName:'Fuller keg', upDesc:'A bigger bang that throws heroes further.',
+  keg:     { name:'Powder keg', cost:18, block:true, cat:'blast', unlock:10,
+             desc:'Fire or a burning hero sets it off: 36 dmg.', joke:'Labelled flour. It is not flour.',
+             lv:[{dmg:36, r:1, fuse:0.3, push:1}, {dmg:50, push:2}], up:[10, 15], upName:'Fuller keg', upDesc:'A bigger bang that throws heroes further.',
              ch:[{id:'big', name:'Big bang', desc:'The blast covers a much wider area.', p:{r:2}},
                  {id:'nails', name:'Nails', desc:'Victims bleed 3 damage a second for 4s.', p:{bleed:3}},
-                 {id:'trip', name:'Tripwire', desc:'Goes off when a hero walks past. No fire needed.', p:{trip:1}}] },
-  spider:  { name:'Spider', cost:30, cat:'spider', unlock:16, monster:true,
-             desc:'18 HP. Spits poison from 2 tiles away.', joke:'Eight legs. Wipes none of them.',
-             lv:[{hp:18, atk:3, spd:1.4, range:2.2, cd:1.4, venom:2}, {hp:26, atk:4, venom:3}], up:[12, 17], upName:'Fat spider', upDesc:'Tougher, with stronger poison.',
+                 {id:'trip', name:'Tripwire', desc:'Goes off when a hero walks past. Smaller bang.', p:{trip:1, dmg:34}}] },
+  spider:  { name:'Spider', cost:28, cat:'spider', unlock:16, monster:true,
+             desc:'26 HP. Spits poison from 2 tiles away.', joke:'Eight legs. Wipes none of them.',
+             lv:[{hp:26, atk:3, spd:1.4, range:2.2, cd:1.4, venom:2}, {hp:38, atk:5, venom:3}], up:[12, 17], upName:'Fat spider', upDesc:'Tougher, with stronger poison.',
              ch:[{id:'widow', name:'Widow', desc:'Its poison is twice as strong.', p:{venom:6}},
                  {id:'spinner', name:'Spinner', desc:'Its first bite webs each hero in place for 2s.', p:{snare:2}},
                  {id:'leaper', name:'Leaper', desc:'Runs fast. Its first bite on each hero does 12 extra.', p:{spd:2.6, ambush:12}}] },
   icebox:  { name:'Icebox', cost:35, block:true, cat:'cold', dir:true, unlock:18,
              desc:'Cold breath along 3 tiles. Freezes wet heroes solid.', joke:'The door never closed properly.',
-             lv:[{dmg:4, every:3, len:3, chillT:3}, {dmg:7, len:4}], up:[14, 19], upName:'Colder', upDesc:'A stronger, longer breath.',
-             ch:[{id:'deep', name:'Deep freeze', desc:'Freezes heroes for 1s even when they are dry.', p:{freeze:1}},
+             lv:[{dmg:6, every:3, len:3, chillT:3}, {dmg:10, len:4}], up:[14, 19], upName:'Colder', upDesc:'A stronger, longer breath.',
+             ch:[{id:'deep', name:'Deep freeze', desc:'Freezes heroes for 2s even when they are dry.', p:{freeze:2}},
                  {id:'icicle', name:'Icicle', desc:'Also hurls an icicle: 14 damage to the first hero.', p:{icicle:14}},
                  {id:'blizzard', name:'Blizzard', desc:'The cold spreads one tile to each side.', p:{wide:1}}] },
   spores:  { name:'Spores', cost:25, cat:'poison', unlock:20,
              desc:'Poisons heroes on and beside it. Fire sets it off.', joke:'It was damp. Things grew.',
              lv:[{dmg:3, poison:3, poisonT:4, rearm:4, puff:1, flare:12}, {poison:4, poisonT:5}], up:[10, 15], upName:'Ripe', upDesc:'Stronger poison that lasts longer.',
              ch:[{id:'haze', name:'Haze', desc:'The cloud hangs for 5s and poisons whoever walks in.', p:{haze:5}},
-                 {id:'dizzy', name:'Dizzy', desc:'Dazes heroes for 2s. Dazed heroes miss traps.', p:{dizzy:2}},
+                 {id:'dizzy', name:'Dizzy', desc:'Dazes heroes for 3s. Dazed heroes miss traps.', p:{dizzy:3, poison:5}},
                  {id:'puffball', name:'Puffball', desc:'The cloud reaches two tiles.', p:{puff:2}}] },
   lamp:    { name:'Chandelier', cost:35, cat:'drop', unlock:22,
-             desc:'Falls once a night: 24, half beside it. Lights oil.', joke:'The chain was always decorative.',
-             lv:[{dmg:24, r:1}, {dmg:32}], up:[14, 19], upName:'Heavy', upDesc:'More brass. Hits harder.',
+             desc:'Falls once a night: 30, half beside it. Lights oil.', joke:'The chain was always decorative.',
+             lv:[{dmg:30, r:1}, {dmg:42}], up:[14, 19], upName:'Heavy', upDesc:'More brass. Hits harder.',
              ch:[{id:'crystal', name:'Crystal', desc:'Shards make victims bleed 3 a second for 4s.', p:{bleed:3}},
                  {id:'oil', name:'Oil lamps', desc:'Sets everyone it hits on fire.', p:{lampFire:1}},
-                 {id:'winch', name:'Winch', desc:'Hauls itself back up after 10s.', p:{winch:10}}] },
-  ghost:   { name:'Ghost', cost:35, cat:'ghost', unlock:24, monster:true,
-             desc:'16 HP. Walks through walls. Takes half damage.', joke:'The previous owner. Still complaining.',
-             lv:[{hp:16, atk:3, spd:1.3, fly:1, cd:1.3, armor:0.5, scare:0.3}, {hp:22, atk:5}], up:[14, 19], upName:'Louder', upDesc:'Tougher, with a colder touch.',
-             ch:[{id:'polter', name:'Poltergeist', desc:'Each hit throws the hero back one tile.', p:{fling:1}},
-                 {id:'banshee', name:'Banshee', desc:'Its wail weakens every hero within 2 tiles.', p:{wail:4}},
+                 {id:'winch', name:'Winch', desc:'Hauls itself back up after 7s.', p:{winch:7}}] },
+  ghost:   { name:'Ghost', cost:28, cat:'ghost', unlock:24, monster:true,
+             desc:'26 HP. Walks through walls. Takes half damage.', joke:'The previous owner. Still complaining.',
+             lv:[{hp:26, atk:5, spd:1.4, fly:1, cd:1.2, armor:0.5, scare:0.3}, {hp:38, atk:7}], up:[14, 19], upName:'Louder', upDesc:'Tougher, with a colder touch.',
+             ch:[{id:'polter', name:'Poltergeist', desc:'Each hit throws the hero back two tiles.', p:{fling:2}},
+                 {id:'banshee', name:'Banshee', desc:'Its wail hurts and weakens every hero within 2 tiles.', p:{wail:4, wailDmg:2}},
                  {id:'restless', name:'Restless', desc:'Comes back once, 5s after it falls.', p:{haunt:1}}] },
 };
 const ITEM_ORDER = ['wall','spikes','slime','oil','vent','pusher','pit','web','chest','skeleton','water','keg','coil','bat','spider','icebox','spores','lamp','ghost'];
@@ -420,34 +423,34 @@ const ENDLESS_POOL = ['knight','knight','rogue','mage','cleric','paladin','range
 const NIGHTS = [
   { party:['knight','rogue'] },
   { party:['knight','rogue'] },
-  { party:['knight','knight','rogue'] },
-  { party:['knight','rogue','rogue'] },
-  { party:['knight','knight','rogue'] },
-  { party:['knight','rogue','rogue'], champion:'garrow' },
-  { party:['knight','rogue','mage'] },
-  { party:['knight','knight','mage'] },
-  { party:['knight','rogue','mage','rogue'] },
-  { party:['knight','knight','mage','mage'] },
-  { party:['knight','rogue','mage','knight'] },
+  { party:['knight','knight','rogue'], lvl:1 },
+  { party:['knight','rogue','rogue'], lvl:1 },
+  { party:['knight','knight','rogue','rogue'], lvl:2 },
+  { party:['knight','rogue','rogue','knight'], champion:'garrow', lvl:2 },
+  { party:['knight','rogue','mage','rogue'], lvl:1 },
+  { party:['knight','knight','mage','rogue'], lvl:2 },
+  { party:['knight','rogue','mage','rogue'], lvl:2 },
+  { party:['knight','knight','mage','mage'], lvl:2 },
+  { party:['knight','rogue','mage','knight'], lvl:2 },
   { party:['knight','knight','rogue','mage'], champion:'vessa' },
-  { party:['knight','cleric','rogue','mage'] },
-  { party:['knight','knight','cleric','mage'] },
-  { party:['knight','rogue','cleric','mage','rogue'] },
-  { party:['knight','knight','cleric','mage','rogue'] },
-  { party:['knight','rogue','cleric','mage','mage'] },
+  { party:['knight','cleric','rogue','mage','knight'], lvl:3 },
+  { party:['knight','knight','cleric','mage'], lvl:3 },
+  { party:['knight','rogue','cleric','mage','rogue'], lvl:3 },
+  { party:['knight','knight','cleric','mage','rogue'], lvl:3 },
+  { party:['knight','rogue','cleric','mage','mage'], lvl:2 },
   { party:['knight','knight','rogue','mage','mage'], champion:'ambrose' },
-  { party:['paladin','knight','rogue','mage','cleric'] },
-  { party:['paladin','knight','rogue','mage','mage'] },
-  { party:['paladin','knight','knight','rogue','cleric','mage'] },
-  { party:['paladin','paladin','rogue','mage','cleric','rogue'] },
-  { party:['paladin','knight','rogue','mage','mage','cleric'] },
-  { party:['paladin','knight','rogue','mage','cleric'], champion:'holloway' },
-  { party:['knight','ranger','rogue','cleric','mage'] },
-  { party:['paladin','tinker','ranger','mage','cleric'] },
-  { party:['knight','tinker','cleric','mage','ranger'], champion:'thorne' },
-  { party:['paladin','knight','ranger','tinker','mage','cleric'] },
-  { party:['paladin','paladin','ranger','rogue','tinker','mage'] },
-  { party:['paladin','ranger','rogue','mage','cleric'], champion:'cogg' },
+  { party:['paladin','knight','rogue','mage','cleric','rogue'], lvl:3 },
+  { party:['paladin','knight','rogue','mage','mage'], lvl:4 },
+  { party:['paladin','knight','knight','rogue','cleric','mage'], lvl:1 },
+  { party:['paladin','paladin','rogue','mage','cleric','rogue'], lvl:2 },
+  { party:['paladin','knight','rogue','mage','mage','cleric'], lvl:3 },
+  { party:['paladin','knight','rogue','mage','cleric'], champion:'holloway', lvl:1 },
+  { party:['knight','ranger','rogue','cleric','mage','knight'], lvl:5 },
+  { party:['paladin','tinker','ranger','mage','cleric'], lvl:6 },
+  { party:['knight','tinker','cleric','mage','ranger'], champion:'thorne', lvl:3 },
+  { party:['paladin','knight','ranger','tinker','mage','cleric'], lvl:5 },
+  { party:['paladin','paladin','ranger','rogue','tinker','mage'], lvl:5 },
+  { party:['paladin','ranger','rogue','mage','cleric'], champion:'cogg', lvl:5 },
 ];
 
 const NAME_A = ['Al','Bran','Cor','Dun','Ed','Fen','Gar','Hal','Ivo','Jor','Kel','Lis','Mar','Ned','Oda','Pim','Rud','Sil','Tam','Ula','Vik','Wen','Bea','Col'];
@@ -3131,10 +3134,16 @@ function nightDef(n) {
   const champs = Object.keys(CHAMPIONS);
   return { party, champion: n % 6 === 5 ? champs[Math.floor(k / 6) % champs.length] : null };
 }
+function waryAt(c, i) { const m = c.mem.tiles[i]; return m ? BAL.wary[Math.min(BAL.wary.length - 1, m.n || 1)] : 1; }
+// how much a trap still does: the best tile it reaches
+function waryTrap(c, i) { const it = c.items[i]; if (!it || ITEMS[it.t].monster) return 1; const T = [i].concat(effectTiles(c, i, it, terrainFor(chapterOf(c.night)))).filter(j => c.mem.tiles[j]); return T.length ? Math.min(...T.map(j => waryAt(c, j))) : 1; }
 function dreadMax(R) { return BAL.dreadMax + (perk(R.c, 'hoard') ? 1 : 0); }
 function dreadEvery(R) { return perk(R.c, 'hoard') ? 15 : BAL.dreadEvery; }
 function cleaveR(R) { return BAL.cleaveRange + (perk(R.c, 'reach') ? 0.8 : 0); }
-function cleaveDmg(c) { return BAL.cleaveDmg + (perk(c, 'heavy') ? 3 : 0); }
+function cleaveDmg(c) { return BAL.cleaveDmg + (perk(c, 'heavy') ? 3 : 0) + (perk(c, 'lunge') ? 2 : 0); }
+function slamDmg(c) { return BAL.slamDmg + (perk(c, 'barge') ? 4 : 0) + (perk(c, 'shaker') ? 2 : 0); }
+function breathDmg(c) { return BAL.breathDmg + (perk(c, 'dragon') ? 2 : 0); }
+function moveCdOf(c, k) { return (BAL[k + 'Cd'] - (k === 'roar' && perk(c, 'lungs') ? 3 : 0)) * (k === 'breath' && perk(c, 'pilot') ? 0.5 : 1) * (perk(c, 'quick') ? 0.8 : 1); }
 function slamR(R) { return BAL.slamR + (perk(R.c, 'shaker') ? 1 : 0); }
 function cleaveA(R) { return BAL.cleaveArc + (perk(R.c, 'reach') ? 0.45 : 0); }
 function terrainFor(ch) {
@@ -3326,7 +3335,7 @@ function fillDefaults(c) {
 }
 function heroLevelBase(n) { return 1 + Math.floor(n / 6); }
 function makeParty(c) {
-  const N = nightDef(c.night), rng = RNG(c.seed * 31 + c.night * 977 + 5), base = heroLevelBase(c.night);
+  const N = nightDef(c.night), rng = RNG(c.seed * 31 + c.night * 977 + 5), base = Math.max(1, heroLevelBase(c.night) + (N.lvl || 0));
   const party = [];
   if (N.champion) {
     const C = CHAMPIONS[N.champion];
@@ -3337,7 +3346,7 @@ function makeParty(c) {
     let h;
     if (ri >= 0) {
       h = c.roster.splice(ri, 1)[0];
-      h.lvl = Math.max(base, h.lvl); h.returning = true;
+      h.lvl = clamp(h.lvl, base, base + 2); h.returning = true;
       const lines = REMARKS[h.lastHurt] || REMARKS.none;
       h.remark = pick(rng, lines);
     } else {
@@ -3368,7 +3377,7 @@ function gainXp(c, xp) {
 // three different perks at random, weighted by rarity
 function makeOffer(c) {
   const rng = RNG(c.seed * 13 + c.perks.length * 101 + 7), out = [];
-  let left = PERK_ORDER.filter(k => !perk(c, k) && !(PERK_MOVE[k] && MOVES[PERK_MOVE[k]].lvl > c.lvl));   // nothing for attacks he has yet to learn
+  let left = PERK_ORDER.filter(k => !perk(c, k) && !(PERK_MOVE[k] && MOVES[PERK_MOVE[k]].lvl > c.lvl) && !(PERK_ITEM[k] && ITEMS[PERK_ITEM[k]].unlock > c.night + 1));   // nothing for attacks or items he has yet to meet
   while (out.length < 3 && left.length) {
     let tot = 0; for (const k of left) tot += RARITY[PERKS[k].r].w;
     let r = rng() * tot, got = left[left.length - 1];
@@ -3381,7 +3390,7 @@ function ensureOffer(c) { if (c.pending > 0 && !c.offer) { c.offer = makeOffer(c
 function choosePerk(c, id) {
   if (!c.offer || c.offer.indexOf(id) < 0) return false;
   c.perks.push(id); c.pending--; c.offer = null; ensureOffer(c);
-  if (id === 'amnesia') while (c.mem.counters.length > 2) c.mem.counters.shift();
+  if (id === 'amnesia') while (c.mem.counters.length > 1) c.mem.counters.shift();
   return true;
 }
 function unlockedItems(n) { return ITEM_ORDER.filter(t => ITEMS[t].unlock <= n); }
@@ -3418,7 +3427,7 @@ function placeItem(c, t, i, dir) {
 }
 function priceMult(c) { return (c.night < NIGHTS.length ? CHAPTERS[chapterOf(c.night)].price : BAL.endlessPrice) * (perk(c, 'trade') ? 0.85 : 1); }
 function itemCost(c, t) { return t === 'wall' && perk(c, 'bricks') ? 2 : Math.round(ITEMS[t].cost * priceMult(c)); }
-function upgradeCost(it, c) { const D = ITEMS[it.t]; return it.lvl < 2 ? Math.round(D.up[it.lvl] * (c ? priceMult(c) * (perk(c, 'stock') ? 0.8 : 1) : 1)) : null; }
+function upgradeCost(it, c) { const D = ITEMS[it.t]; return it.lvl < 2 ? Math.round(D.up[it.lvl] * (c ? priceMult(c) * (perk(c, 'stock') ? 0.75 : 1) : 1)) : null; }
 function upgradeItem(c, i, choice) {
   const it = c.items[i]; if (!it || it.lvl >= 2) return { ok: false, why: 'Fully upgraded.' };
   const cost = upgradeCost(it, c);
@@ -3487,7 +3496,7 @@ function createRaid(c) {
   party.forEach((h, n) => R.queue.push(mkHero(R, h, ents[n % ents.length], n)));
   return R;
 }
-function arriveHp(c, hp) { return perk(c, 'infamy') ? Math.max(1, Math.round(hp * 0.85)) : hp; }
+function arriveHp(c, hp) { return perk(c, 'infamy') ? Math.max(1, Math.round(hp * 0.8)) : hp; }
 function mkHero(R, rec, ent, n) {
   const s = heroStats(rec), B = HEROES[rec.cls], hp0 = arriveHp(R.c, s.hp);
   return { k: 'h', id: R.uid++, rec, cls: rec.cls, name: rec.name, trait: rec.trait, champ: rec.champ || null,
@@ -3578,7 +3587,7 @@ function hurt(R, u, amt, cat, o) {
   if (cat === 'boss' && perk(R.c, 'spite') && R.bossHp < 40) amt *= 1.5;
   if (cat === 'boss' && !o.mon && R.fight && R.fight.fresh && perk(R.c, 'routine')) amt *= 1.25;
   if (o.trap && !u.welcomed) { u.welcomed = 1; if (perk(R.c, 'welcome')) { amt *= 2; const [wx, wy, wa] = upos(u); floatText(R, wx, wy - 1.3, 'WELCOME', BONE, wa); } }
-  if (hazard && u.hp < u.maxHp / 2 && perk(R.c, 'salt')) amt *= 1.25;
+  if (hazard && u.hp < u.maxHp / 2 && perk(R.c, 'salt')) amt *= 1.4;
   if (u.s.frozen > 0) {   // ice breaks under a heavy blow and melts in a flame
     if (cat === 'fire') u.s.frozen = 0;
     else if (cat === 'blast' || cat === 'drop' || cat === 'boss' || cat === 'push') { amt *= BAL.shatterMult; u.s.frozen = 0; cue(R, 'shatter', u.x); fireCombo(R, 'shatter', u); }
@@ -3592,6 +3601,7 @@ function hurt(R, u, amt, cat, o) {
   const red = counterRed(R.c, cat);
   if (red) { const b = amt; amt *= 1 - (combo ? (perk(R.c, 'theory') ? 0 : red * BAL.comboBypass) : red); R.stats.prevented += b - amt; }
   if (o.careful && !combo && !(u.s.distract > 0)) { const b = amt; amt *= (typeof o.careful === 'number' ? o.careful : BAL.carefulMult); R.stats.careful += b - amt; }
+  if (o.trap && o.tile != null && !combo && !(u.s.distract > 0) && u.trait !== 'reckless') { const b = amt; amt *= waryAt(R.c, o.tile); R.stats.wary = (R.stats.wary || 0) + b - amt; }
   amt = Math.max(1, Math.round(amt));
   u.hp -= amt; u.flash = 2; u.hurtT = 0.25;
   R.dmgCat[cat] = (R.dmgCat[cat] || 0) + amt;
@@ -3640,7 +3650,7 @@ function killHero(R, u, cat) {
   logMsg(R, u.name + ' is down. (' + (CAT_NAME[cat] || cat) + ')', RED);
   if (R.dread < dreadMax(R)) R.dread++;
   if (perk(R.c, 'reign') && R.dread < dreadMax(R)) R.dread++;
-  if (perk(R.c, 'feeder') && R.bossHp > 0 && R.bossHp < BAL.bossHp) { R.bossHp = Math.min(BAL.bossHp, R.bossHp + 5); if (R.fightOn && R.fight) floatText(R, R.fight.bx, R.fight.by - 2.4, '+5', GREEN, true); }
+  if (perk(R.c, 'feeder') && R.bossHp > 0 && R.bossHp < BAL.bossHp) { R.bossHp = Math.min(BAL.bossHp, R.bossHp + 8); if (R.fightOn && R.fight) floatText(R, R.fight.bx, R.fight.by - 2.4, '+8', GREEN, true); }
   if (cat === 'boss' && inArena(u) && perk(R.c, 'blood') && R.bossHp > 0) { const amt = Math.min(8, BAL.bossHp - R.bossHp); if (amt > 0) { R.bossHp += amt; floatText(R, R.fight.bx, R.fight.by - 2.6, '+' + amt, GREEN, true); } }
   if (u.s.burn > 0 && inArena(u) && R.fight && perk(R.c, 'pilot') && R.fight.cd.breath > 0) { R.fight.cd.breath = 0; if (R.moves.includes('breath')) floatText(R, R.fight.bx, R.fight.by - 3, 'RELIT', ORANGE, true); }
   if (!R.ambrose && !u.champ && R.units.some(v => v.champ === 'ambrose' && activeHero(v))) R.ambrose = { u, t: 2 };
@@ -3709,6 +3719,7 @@ function heroSpeed(R, h) {
 function atkRate(R, h) {
   let r = 1;
   if (h.s.wet > 0) { const it = R.c.items[tileOf(h)]; if (h.s.chill) r *= 1 - h.s.chill; }
+  if (h.s.numb > 0) r *= 0.5;
   return r;
 }
 function tileCost(R, h, i) {
@@ -3739,7 +3750,7 @@ function heroPath(R, h) {
 function updHero(R, h, dt) {
   const s = h.s;
   // statuses
-  for (const k of ['shove', 'distract', 'weak', 'slow', 'stun', 'wet', 'frozen', 'thaw']) if (s[k] > 0) s[k] -= dt;
+  for (const k of ['shove', 'distract', 'weak', 'slow', 'numb', 'stun', 'wet', 'frozen', 'thaw']) if (s[k] > 0) s[k] -= dt;
   if (s.wet <= 0) s.chill = 0;
   if (s.burn > 0 && perk(R.c, 'contagion')) {
     const [hx, hy, har] = upos(h);
@@ -3894,7 +3905,7 @@ function enterTile(R, h, i, viaShove) {
   if (tt === T_LAVA) { lavaLand(R, h, i); return; }
   for (const [dx, dy] of DIRS) {       // tripwires stretch across the tiles beside the keg
     const nx = ix(i) + dx, ny = iy(i) + dy, k = inb(nx, ny) ? R.c.items[idx(nx, ny)] : null;
-    if (k && k.t === 'keg' && params(k).trip && !R.rt[idx(nx, ny)].burnt) { cue(R, 'snip', h.x); ignite(R, idx(nx, ny)); }
+    if (k && k.t === 'keg' && !R.rt[idx(nx, ny)].burnt && (params(k).trip || h.s.burn > 0)) { if (params(k).trip) cue(R, 'snip', h.x); ignite(R, idx(nx, ny)); }
   }
   const it = R.c.items[i], rt = R.rt[i];
   if (it) {
@@ -4010,7 +4021,7 @@ function sporePuff(R, i, P) {
 }
 function freeze(R, h, t) {
   if (h.dead || h.gone || h.s.thaw > 0) return false;
-  t = t * (hasCounter(R.c, 'cold') ? 0.5 : 1) + (perk(R.c, 'icy') ? 1.5 : 0);
+  t = t * (hasCounter(R.c, 'cold') ? 0.5 : 1) + (perk(R.c, 'icy') ? 2 : 0);
   h.s.frozen = t; h.s.thaw = t + 2; h.s.wet = 0; h.s.burn = 0; h.wind = 0;
   cue(R, 'freeze', h.x); floatText(R, h.x, h.y - 1, 'FROZEN', BLUE); return true;
 }
@@ -4024,7 +4035,7 @@ function iceFire(R, i, it, P) {
       first = first || h;
       const wet = h.s.wet > 0 && !(h.s.thaw > 0);
       h.s.burn = 0;
-      hurt(R, h, P.dmg, 'cold', { trap: true, tile: j, combo: wet ? 'coldsnap' : null });
+      hurt(R, h, P.dmg * (wet ? BAL.coldMult : 1), 'cold', { trap: true, tile: j, combo: wet ? 'coldsnap' : null });
       if (h.dead) continue;
       if (wet) freeze(R, h, BAL.freezeTime);
       else { h.s.slow = Math.max(h.s.slow || 0, P.chillT); h.s.slowAmt = 0.4; if (P.freeze) freeze(R, h, P.freeze); }
@@ -4078,7 +4089,9 @@ function tryPush(R, h, pi, plate) {
 function springHit(R, h, it, P) {
   const dist = Math.max(1, P.dist - (hasCounter(R.c, 'push') ? 1 : 0)) + (perk(R.c, 'spring') ? 1 : 0);
   if (P.hook) floatText(R, h.x, h.y - 1, 'HOOKED', BONE);
+  const at = tileOf(h);
   shove(R, h, P.hook ? (it.dir + 2) % 4 : it.dir, dist, P.slam || 0);
+  if (P.hit && !h.dead && !h.gone && h.st !== 'throne') hurt(R, h, P.hit * (perk(R.c, 'spring') ? 2 : 1) / BAL.shovedMult, 'push', { hazard: true, tile: at, quiet: true });   // the plunger itself; shoved heroes take more, so it is evened out here
 }
 function blockedForShove(R, x, y) {
   if (!inb(x, y)) return true;
@@ -4169,7 +4182,7 @@ function coilFire(R, i, P) {
   if (wt && wt.t === 'water') {
     const region = waterRegion(R, bt);
     targets = heroes(R).filter(h => region.has(tileOf(h)) && h.st !== 'throne');
-    combo = 'livewire'; mult = params(wt).brine || 1;
+    combo = 'livewire'; mult = BAL.liveMult * (params(wt).brine || 1);
   } else if (best.s.wet > 0) combo = 'damp';
   if (P.storm) for (const h of heroes(R)) if (h.st !== 'throne' && !targets.includes(h) && Math.hypot(h.x - cx, h.y - cy) <= P.range + 0.5) targets.push(h);
   if (P.arc) {
@@ -4179,7 +4192,7 @@ function coilFire(R, i, P) {
   }
   for (const h of targets) {
     addFx(R, { type: 'bolt', x1: cx, y1: cy - 0.4, x2: h.x, y2: h.y, col: BLUE, life: 0.2, max: 0.2, zig: 1 });
-    hurt(R, h, P.dmg * mult * (combo === 'damp' ? 1.25 : 1), 'shock', { trap: true, tile: tileOf(h), combo, quiet: combo && h !== targets[0] });
+    hurt(R, h, P.dmg * mult * (combo === 'damp' ? BAL.dampMult : 1), 'shock', { trap: true, tile: tileOf(h), combo, quiet: combo && h !== targets[0] });
     if (P.stun && !h.dead) h.s.stun = 1;
   }
   return true;
@@ -4347,7 +4360,7 @@ function monMove(R, m, goalTile, dt, tgt) {
 }
 function monAttack(R, m, h) {
   m.atkAnim = 0.2;
-  let d = m.atk * (perk(R.c, 'teeth') ? 1.15 : 1), combo = null;
+  let d = m.atk * (perk(R.c, 'teeth') ? 1.25 : 1), combo = null;
   const first = !(m.bit && m.bit[h.id]); (m.bit = m.bit || {})[h.id] = 1;
   if (m.P.ambush && first) { d += m.P.ambush; floatText(R, h.x, h.y - 1.2, 'POUNCE', BONE); }
   if (h.s.trap > 0 || h.s.stun > 0 || h.s.frozen > 0) { d *= 2; combo = 'down:' + m.type; }
@@ -4355,19 +4368,20 @@ function monAttack(R, m, h) {
   if (m.type === 'spider' || m.type === 'ghost') cue(R, m.type === 'spider' ? 'spit' : 'boo', m.x);
   hurt(R, h, d, m.type, { combo });
   if (m.P.vampire) {
-    m.hp = Math.min(m.maxHp, m.hp + 4);
+    m.hp = Math.min(m.maxHp, m.hp + 7);
     if ((R.sipped || 0) < 15 && R.bossHp > 0 && R.bossHp < BAL.bossHp) { R.sipped = (R.sipped || 0) + 1; R.bossHp = Math.min(BAL.bossHp, R.bossHp + 1); floatText(R, m.x, m.y - 1, '+1', GREEN); }
   }
+  if (perk(R.c, 'snack') && !h.dead && !m.dead) m.hp = Math.min(m.maxHp, m.hp + 2);
   if (h.dead) { if (perk(R.c, 'snack') && !m.dead && m.hp < m.maxHp) { m.hp = m.maxHp; floatText(R, m.x, m.y - 1, 'FED', GREEN); } return; }
   if (m.hot) h.s.burn = BAL.burnTime;
   if (m.P.sticky) { h.s.slow = 2; h.s.slowAmt = m.P.sticky; }
   if (m.P.venom) poison(R, h, m.P.venom, BAL.poisonTime, 'spider');
   if (m.P.snare && first && !(h.s.trap > 0)) { h.s.trap = m.P.snare; h.s.web = tileOf(h); h.s.pitDps = 0; h.path = null; h.repath = true; cue(R, 'web', h.x); floatText(R, h.x, h.y - 1, 'STUCK', MIST); }
   if (m.P.scare) { h.s.slow = Math.max(h.s.slow || 0, BAL.scareTime); h.s.slowAmt = Math.max(h.s.slowAmt || 0, m.P.scare); }
-  if (m.P.wail) for (const o of heroes(R)) if (o.st !== 'throne' && Math.hypot(o.x - m.x, o.y - m.y) <= 2) o.s.weak = Math.max(o.s.weak || 0, m.P.wail);
+  if (m.P.wail) for (const o of heroes(R)) if (o.st !== 'throne' && Math.hypot(o.x - m.x, o.y - m.y) <= 2) { o.s.weak = Math.max(o.s.weak || 0, m.P.wail); if (m.P.wailDmg && o !== h) hurt(R, o, m.P.wailDmg, m.type, {}); }
   if (m.P.fling && !(h.s.trap > 0)) {
     const dx = h.x - m.x, dy = h.y - m.y;
-    shove(R, h, Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 0 : 2) : (dy >= 0 ? 1 : 3), 1, 0);
+    shove(R, h, Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 0 : 2) : (dy >= 0 ? 1 : 3), m.P.fling, 0);
   }
   if (m.P.screech) h.s.distract = Math.max(h.s.distract || 0, m.P.screech);
 }
@@ -4494,7 +4508,7 @@ function enterArena(R, h) {
   const n = R.units.filter(inArena).length;
   h.ax = ARENA.door[0] + 0.2; h.ay = clamp(ARENA.door[1] + ((n % 3) - 1) * 0.9, ARENA.y0, ARENA.y1);
   h.wind = 0; h.cd = 0.6; h.flee = false; h.face = 1;
-  if (perk(R.c, 'doorman')) { h.s.stun = 2; floatText(R, h.ax, h.ay - 1.2, 'DAZED', BONE, true); }
+  if (perk(R.c, 'doorman')) { h.s.stun = 1.5; floatText(R, h.ax, h.ay - 1.2, 'DAZED', BONE, true); }
   openFight(R);
 }
 function openFight(R) {
@@ -4511,7 +4525,7 @@ function bossHurt(R, d, srcX, srcY) {
   if (F.dash) { floatText(R, F.bx, F.by - 2.6, 'MISS', MIST, true); return; }   // up in the air
   if (perk(R.c, 'hide')) d = Math.max(1, Math.round(d * 0.75));
   R.bossHp -= d; R.stats.bossDmg += d; F.flash = 2; F.hurtT = 0.2;
-  if (R.bossHp <= 0 && perk(R.c, 'wind') && !R.windUsed) { R.windUsed = true; R.bossHp = 25; floatText(R, F.bx, F.by - 3, 'NOT YET', GOLD, true); logMsg(R, 'He gets back up. Second wind.', GOLD); }
+  if (R.bossHp <= 0 && perk(R.c, 'wind') && !R.windUsed) { R.windUsed = true; R.bossHp = 40; floatText(R, F.bx, F.by - 3, 'NOT YET', GOLD, true); logMsg(R, 'He gets back up. Second wind.', GOLD); }
   addFx(R, { type: 'bossHit', life: 0.12, max: 0.12 });
   floatText(R, F.bx, F.by - 2.2, '' + d, RED, true);
   addFx(R, { type: 'burst', x: F.bx, y: F.by - 0.8, arena: true, col: RED, n: 4, life: 0.4, max: 0.4, seed: R.uid++ });
@@ -4577,7 +4591,7 @@ function arenaHero(R, h, dt) {
   }
   h.ax = clamp(h.ax, ARENA.x0, ARENA.x1); h.ay = clamp(h.ay, ARENA.y0, ARENA.y1);
 }
-function riposte(R, h) { if (perk(R.c, 'riposte')) { h.s.stun = 1.5; floatText(R, h.ax, h.ay - 1.4, 'STUNNED', GOLD, true); } }
+function riposte(R, h) { if (perk(R.c, 'riposte')) { h.s.stun = 1.5; floatText(R, h.ax, h.ay - 1.4, 'STUNNED', GOLD, true); hurt(R, h, 6, 'boss', {}); } }
 function arenaMonHurt(R, m, d) {
   m.hp -= d; m.flash = 2; cue(R, m.hp <= 0 ? 'splat' : 'monhit', m.x);
   floatText(R, m.x, m.y - 0.7, '' + d, MIST, true);
@@ -4598,7 +4612,7 @@ function startAct(R, type) {
   const F = R.fight;
   F.act = { type, t: { cleave: BAL.cleaveWind, slam: BAL.slamWind, roar: BAL.roarWind, summon: 0.3, tea: BAL.teaWind, breath: BAL.breathWind, swoop: BAL.swoopWind }[type], done: false, max: 0 };
   F.act.max = F.act.t; F.fresh = !!F.prev && F.prev !== type; F.prev = type;
-  F.cd[type] = BAL[type + 'Cd'] * (perk(R.c, 'quick') ? 0.8 : 1);
+  F.cd[type] = moveCdOf(R.c, type);
   if (type === 'breath') {   // at the nearest hero
     const h = arenaHeroes(R).reduce((a, b) => !a || Math.hypot(b.ax - F.bx, b.ay - F.by) < Math.hypot(a.ax - F.bx, a.ay - F.by) ? b : a, null);
     F.aim = h ? unit2(h.ax - F.bx, h.ay - F.by, F.face) : [F.face, 0];
@@ -4620,13 +4634,14 @@ function unit2(x, y, face) { const d = Math.hypot(x, y); return d > 0.01 ? [x / 
 function teaTargets(R) { const F = R.fight; return arenaHeroes(R).filter(h => !h.flee).sort((a, b) => Math.hypot(b.ax - F.bx, b.ay - F.by) - Math.hypot(a.ax - F.bx, a.ay - F.by) || a.id - b.id); }
 function breathR(R) { return BAL.breathR + (perk(R.c, 'dragon') ? 1.4 : 0); }
 function breathArc(R) { return BAL.breathArc + (perk(R.c, 'dragon') ? 0.3 : 0); }
-function teaDmg(c) { return perk(c, 'builders') ? 20 : BAL.teaDmg; }
-function swoopDmg(c) { return perk(c, 'toecaps') ? 18 : BAL.swoopDmg; }
+function roarDmg(c) { return BAL.roarDmg + (perk(c, 'opera') ? 10 : 0); }
+function teaDmg(c) { return perk(c, 'builders') ? 18 : BAL.teaDmg; }
+function swoopDmg(c) { return BAL.swoopDmg + (perk(c, 'toecaps') ? 4 : 0) + (perk(c, 'rightway') ? 5 : 0); }
 function roarWeak(c) { return perk(c, 'morning') ? BAL.roarWeak * 2 : BAL.roarWeak; }
 function swoopLen(R) { return BAL.swoopLen + (perk(R.c, 'updraft') ? 2 : 0); }
 function clawEffects(R, h) {   // what sharpened, heated claws leave behind
   if (perk(R.c, 'hotclaws')) { if (!(h.s.burn > 0)) cue(R, 'ignite', h.ax); h.s.burn = BAL.burnTime; }
-  if (perk(R.c, 'untrimmed')) { h.s.bleed = 3; h.s.bleedDps = 2; }
+  if (perk(R.c, 'untrimmed')) { h.s.bleed = 2; h.s.bleedDps = 2; }
 }
 function slamHit(R, x, y) {
   addFx(R, { type: 'slam', x, y, arena: true, life: 0.4, max: 0.4 });
@@ -4635,11 +4650,11 @@ function slamHit(R, x, y) {
   for (const h of arenaHeroes(R)) {
     const dx = h.ax - x, dy = h.ay - y, d = Math.hypot(dx, dy);
     if (d > slamR(R)) continue;
-    hurt(R, h, BAL.slamDmg, 'boss', {});
+    hurt(R, h, slamDmg(R.c), 'boss', {});
     if (h.dead) continue;
     const push = perk(R.c, 'barge') ? 2 : 0.6;
     h.s.stun = BAL.slamStun; h.wind = 0; h.ax = clamp(h.ax + dx / (d || 1) * push, ARENA.x0, ARENA.x1); h.ay = clamp(h.ay + dy / (d || 1) * push, ARENA.y0, ARENA.y1);
-    if (cold) { h.s.slow = BAL.chillTime; h.s.slowAmt = 0.5; }
+    if (cold) { h.s.slow = BAL.chillTime; h.s.slowAmt = 0.5; h.s.numb = BAL.chillTime; }
   }
 }
 // attacks that go on after the swing: the wave rolling across the floor and the second slam
@@ -4657,7 +4672,7 @@ function updAfter(R, dt) {
     cue(R, 'crock', m.x1); addFx(R, { type: 'splash', x: m.x1, y: m.y1, arena: true, life: 0.7, max: 0.7 });
     if (perk(R.c, 'puddle')) F.pools.push({ x: m.x1, y: m.y1, t: 4, tick: 0.5, age: 0 });
     for (const h of arenaHeroes(R)) if (Math.hypot(h.ax - m.x1, h.ay - m.y1) <= BAL.teaR) {
-      if (perk(R.c, 'teabreak')) { const a = Math.min(4, BAL.bossHp - R.bossHp); if (a > 0 && R.bossHp > 0) { R.bossHp += a; floatText(R, F.bx, F.by - 2.6, '+' + Math.round(a), GREEN, true); } }
+      if (perk(R.c, 'teabreak')) { const a = Math.min(5, BAL.bossHp - R.bossHp); if (a > 0 && R.bossHp > 0) { R.bossHp += a; floatText(R, F.bx, F.by - 2.6, '+' + Math.round(a), GREEN, true); } }
       hurt(R, h, teaDmg(R.c), 'boss', {}); if (!h.dead) { h.wind = 0; h.s.slow = Math.max(h.s.slow || 0, BAL.teaSlow); h.s.slowAmt = 0.4; } }
   }
   F.mugs = F.mugs.filter(m => !m.done);
@@ -4673,7 +4688,7 @@ function updAfter(R, dt) {
       for (const h of arenaHeroes(R)) {
         const dx = h.ax - F.bx, dy = h.ay - F.by, d = Math.hypot(dx, dy); if (d > r + 0.3) continue;
         const ang = Math.acos(clamp((dx * F.aim[0] + dy * F.aim[1]) / (d || 1), -1, 1));
-        if (d < 0.7 || ang <= arc) { hurt(R, h, BAL.breathDmg, 'boss', {}); if (!h.dead) { if (!(h.s.burn > 0)) cue(R, 'ignite', h.ax); h.s.burn = BAL.burnTime * (perk(R.c, 'sauce') ? 2 : 1); } }
+        if (d < 0.7 || ang <= arc) { hurt(R, h, breathDmg(R.c), 'boss', {}); if (!h.dead) { if (!(h.s.burn > 0)) cue(R, 'ignite', h.ax); h.s.burn = BAL.burnTime * (perk(R.c, 'sauce') ? 2 : 1); } }
       }
     }
     if (B.t >= BAL.breathT) F.breath = null;
@@ -4682,12 +4697,12 @@ function updAfter(R, dt) {
     const D = F.dash, st = Math.min(BAL.swoopSpd * dt, D.left); D.left -= st;
     F.bx = clamp(F.bx + F.aim[0] * st, ARENA.x0 + ARENA.bossX, ARENA.x1 - ARENA.bossX); F.by = clamp(F.by + F.aim[1] * st, ARENA.y0 + ARENA.bossY, ARENA.y1);
     for (const h of arenaHeroes(R)) if (!D.hit.includes(h.id) && Math.hypot(h.ax - F.bx, h.ay - F.by) <= BAL.swoopR) {
-      D.hit.push(h.id); hurt(R, h, swoopDmg(R.c), 'boss', {}); if (h.dead) continue;
+      D.hit.push(h.id); hurt(R, h, swoopDmg(R.c) * (D.back ? 0.5 : 1), 'boss', {}); if (h.dead) continue;
       const side = (h.ax - F.bx) * -F.aim[1] + (h.ay - F.by) * F.aim[0] >= 0 ? 1 : -1, far = perk(R.c, 'rightway') ? 3 : 0.8;   // knocked out of the way, to whichever side is nearer
       h.wind = 0; h.cd = Math.max(h.cd, 0.6); h.ax = clamp(h.ax - F.aim[1] * side * far, ARENA.x0, ARENA.x1); h.ay = clamp(h.ay + F.aim[0] * side * far, ARENA.y0, ARENA.y1);
       if (perk(R.c, 'updraft')) h.s.stun = 1.5;
     }
-    if (D.left <= 0.001 && D.turn) { D.turn = false; D.left = swoopLen(R); D.hit = []; F.aim = [-F.aim[0], -F.aim[1]]; if (Math.abs(F.aim[0]) > 0.05) F.face = F.aim[0] > 0 ? 1 : -1; cue(R, 'swoop', F.bx); }
+    if (D.left <= 0.001 && D.turn) { D.turn = false; D.back = true; D.left = swoopLen(R); D.hit = []; F.aim = [-F.aim[0], -F.aim[1]]; if (Math.abs(F.aim[0]) > 0.05) F.face = F.aim[0] > 0 ? 1 : -1; cue(R, 'swoop', F.bx); }
     else if (D.left <= 0.001) { F.dash = null; cue(R, 'land', F.bx); addFx(R, { type: 'gust', wide: 1, x: F.bx, y: F.by, arena: true, life: 0.42, max: 0.42 }); }
   }
 }
@@ -4718,7 +4733,7 @@ function resolveAct(R) {
     cue(R, 'roar', F.bx); addFx(R, { type: 'roar', x: F.bx, y: F.by - 0.8, r: Math.min(r, 16), arena: true, life: 0.45, max: 0.45 }); addFx(R, { type: 'shake', life: 0.3, max: 0.3 });
     for (const h of hs) {
       const dx = h.ax - F.bx, dy = h.ay - F.by, d = Math.hypot(dx, dy) || 1; if (d > r) continue;
-      if (perk(R.c, 'opera')) { hurt(R, h, 10, 'boss', {}); if (h.dead) continue; }
+      hurt(R, h, roarDmg(R.c), 'boss', {}); if (h.dead) continue;
       h.wind = 0; h.cd = Math.max(h.cd, 0.6); h.s.weak = Math.max(h.s.weak || 0, roarWeak(R.c));
       h.ax = clamp(h.ax + dx / d * BAL.roarPush, ARENA.x0, ARENA.x1); h.ay = clamp(h.ay + dy / d * BAL.roarPush * 0.6, ARENA.y0, ARENA.y1);
       floatText(R, h.ax, h.ay - 1.3, 'WEAK', MIST, true);
@@ -4785,7 +4800,7 @@ function updFight(R, dt) {
   if (!F.act) {
     const m = Math.hypot(F.mx, F.my);
     if (m > 0.15) {
-      const k = Math.min(1, m), sp = BAL.bossSpd * (perk(R.c, 'strides') ? 1.25 : 1) * k * dt;
+      const k = Math.min(1, m), sp = BAL.bossSpd * (perk(R.c, 'strides') ? 1.3 : 1) * k * dt;
       F.bx = clamp(F.bx + F.mx / m * sp, ARENA.x0 + ARENA.bossX, ARENA.x1 - ARENA.bossX); F.by = clamp(F.by + F.my / m * sp, ARENA.y0 + ARENA.bossY, ARENA.y1);
       if (Math.abs(F.mx) > 0.1) F.face = F.mx > 0 ? 1 : -1;
       F.walk += dt;
@@ -4810,8 +4825,9 @@ function analyseLoss(R) {
   const tot = s.trapDmg + s.prevented + s.careful;
   if (tot > 0) {
     const cs = c.mem.counters.map(k => COUNTERS[k].name.toLowerCase()).join(', ');
-    out.push({ score: s.prevented / tot * 2.2, cause: 'Their ' + (cs || 'gear') + ' blocked ' + Math.round(s.prevented) + ' damage.', tip: 'Switch damage types, or use combos: they skip half.' });
+    out.push({ score: s.prevented / tot * 2.2, cause: 'Their ' + (cs || 'gear') + ' blocked ' + Math.round(s.prevented) + ' damage.', tip: 'Switch damage types, or use combos: gear barely stops them.' });
   }
+  if (s.wary > 0) out.push({ score: s.wary / Math.max(1, tot + s.wary) * 2.4, cause: 'They knew the tiles by heart. ' + Math.round(s.wary) + ' damage lost.', tip: 'Move traps off tiles with red squares, or use combos.' });
   if (s.detected) out.push({ score: s.detected * 0.18 + s.careful / Math.max(1, tot), cause: 'Their rogue spotted ' + s.detected + ' traps.', tip: 'Kill rogues early, or lure them with chests.' });
   if (s.healed) out.push({ score: s.healed / 120, cause: 'Their cleric healed ' + Math.round(s.healed) + ' HP.', tip: 'Focus the cleric: bats hunt the back row.' });
   const memTiles = Object.keys(c.mem.tiles).filter(k => c.items[k] && !R.pain[k]).length;
@@ -4832,8 +4848,8 @@ function finishNight(c, R) {
     c.stats.lost++; c.phase = 'report'; c.report = rep; return rep;
   }
   c.stats.won++;
-  rep.interest = perk(c, 'savings') ? Math.min(40, Math.floor(c.gold * 0.1)) : 0;
-  const g = BAL.nightGold + BAL.perNightDone * c.night + R.kills * BAL.killGold + (R.reached ? 0 : BAL.cleanGold) + (perk(c, 'pocket') ? 15 : 0) + (perk(c, 'estate') ? 50 : 0) + (perk(c, 'tips') ? 4 * R.kills : 0) + (perk(c, 'fee') ? 3 * R.units.filter(u => u.k === 'h').length : 0) + rep.interest;
+  rep.interest = perk(c, 'savings') ? Math.min(60, Math.floor(c.gold * 0.15)) : 0;
+  const g = BAL.nightGold + BAL.perNightDone * c.night + R.kills * BAL.killGold + (R.reached ? 0 : BAL.cleanGold) + (perk(c, 'pocket') ? 20 : 0) + (perk(c, 'estate') ? 50 : 0) + (perk(c, 'tips') ? 6 * R.kills : 0) + (perk(c, 'fee') ? 3 * R.units.filter(u => u.k === 'h').length : 0) + rep.interest;
   c.gold += g; rep.gold = g + R.comboGold; rep.line = pick(rng, R.reached ? CLOSE_LINES : WIN_LINES);
   rep.trophies = R.units.filter(u => u.k === 'h' && u.champ && u.dead && TROPHIES[u.champ] && !c.trophies[u.champ]).map(u => u.champ);
   for (const k of rep.trophies) c.trophies[k] = 1;
@@ -4843,7 +4859,7 @@ function finishNight(c, R) {
   for (const k in R.pain) {
     const cost = clamp(BAL.memBase + R.pain[k] * BAL.memPerPain, BAL.memBase, BAL.memMax) * (grudge ? 1.5 : 1);
     const old = c.mem.tiles[k];
-    c.mem.tiles[k] = { cost: Math.round(Math.max(cost, old ? old.cost : 0)), ttl: BAL.memTtl + (grudge ? 1 : 0) };
+    c.mem.tiles[k] = { cost: Math.round(Math.max(cost, old ? old.cost : 0)), ttl: BAL.memTtl + (grudge ? 1 : 0), n: old && old.ttl === BAL.memTtl - 1 + (grudge ? 1 : 0) ? (old.n || 1) + 1 : 1 };
   }
   rep.memNew = Object.keys(R.pain).length;
   // tactic memory: counter the category that hurt most
@@ -4852,7 +4868,7 @@ function finishNight(c, R) {
     const k = cats[0][0];
     c.mem.counters.push(k);
     let dropped = null;
-    while (c.mem.counters.length > (perk(c, 'amnesia') ? 2 : BAL.maxCounters)) dropped = c.mem.counters.shift();
+    while (c.mem.counters.length > (perk(c, 'amnesia') ? 1 : BAL.maxCounters)) dropped = c.mem.counters.shift();
     rep.lesson = { cat: k, name: COUNTERS[k].name, desc: COUNTERS[k].desc, dropped: dropped ? COUNTERS[dropped].name : null };
   }
   // fled heroes come back one level higher
@@ -4861,7 +4877,7 @@ function finishNight(c, R) {
   // dead monsters must be bought again (unless the union says otherwise)
   if (!perk(c, 'union')) for (const m of R.units) if (m.k === 'm' && m.final && !m.child && c.items[m.home] && c.items[m.home].t === m.type) {
     const P = params(c.items[m.home]);
-    if (!P.pair || R.units.filter(o => o.k === 'm' && o.home === m.home && !o.child).every(o => o.final)) delete c.items[m.home];
+    if (!P.pair || R.units.filter(o => o.k === 'm' && o.home === m.home && !o.child).every(o => o.final)) { const back = Math.floor(c.items[m.home].spent * BAL.deadRate); c.gold += back; rep.wages = (rep.wages || 0) + back; delete c.items[m.home]; }
   }
   // experience: kills, new combos, surviving the night
   const unpaid = Object.keys(R.combos).filter(k => !c.paid[k]); for (const k of unpaid) c.paid[k] = 1;
@@ -5302,17 +5318,17 @@ function bigMoveImg(k, dim) {
   }
   x.putImageData(im, 0, 0); c.ox = c.oy = 0; return (FRAMES[key] = c);
 }
-function moveCd(k) { return BAL[k + 'Cd'] * (perk(G, 'quick') ? 0.8 : 1); }
+function moveCd(k) { return moveCdOf(G, k); }
 function moveStat(k) {   // what it does tonight, perks counted, in a few words
   const p = q => perk(G, q);
-  return { cleave: cleaveDmg(G) + ' damage', slam: BAL.slamDmg + (p('aftershock') ? '+' + BAL.slamDmg : '') + ' and stun', summon: (p('sink') ? 3 : 2) + ' slimes', roar: p('opera') ? '10 and push' : 'Push back',
+  return { cleave: cleaveDmg(G) + ' damage', slam: slamDmg(G) + (p('aftershock') ? '+' + slamDmg(G) : '') + ' and stun', summon: (p('sink') ? 3 : 2) + ' slimes', roar: roarDmg(G) + ' and push',
     tea: teaDmg(G) + ' and slow', breath: 'Burning', swoop: swoopDmg(G) + (p('updraft') ? ' and stun' : ' damage') }[k];
 }
 function moveSays(k) {   // the same in a full sentence
   const p = q => perk(G, q), burn = BAL.burnDps * BAL.burnTime * (p('sauce') ? 2 : 1);
-  return { cleave: 'Deals ' + cleaveDmg(G) + ' damage' + (p('hotclaws') ? ' and sets them on fire' : p('untrimmed') ? ' and makes them bleed' : ''), slam: 'Deals ' + BAL.slamDmg + (p('aftershock') ? ' damage twice' : ' damage') + ' and stuns for ' + BAL.slamStun + 's', summon: (p('sink') ? 3 : 2) + ' slimes with ' + (p('overfed') ? 35 : BAL.summonHp) + ' HP each',
-    roar: (p('opera') ? 'Deals 10 damage. ' : '') + 'Heroes hit 30% softer for ' + roarWeak(G) + 's', tea: 'Deals ' + teaDmg(G) + ' damage and slows for ' + BAL.teaSlow + 's' + (p('kettle') ? '. Two mugs' : ''),
-    breath: 'Up to ' + BAL.breathDmg * 3 + ' damage, then ' + burn + ' more from burning', swoop: 'Deals ' + swoopDmg(G) + ' damage' + (p('updraft') ? ' and stuns for 1.5s' : '') + ' to everyone on the way' + (p('loop') ? ', there and back' : '') }[k];
+  return { cleave: 'Deals ' + cleaveDmg(G) + ' damage' + (p('hotclaws') ? ' and sets them on fire' : p('untrimmed') ? ' and makes them bleed' : ''), slam: 'Deals ' + slamDmg(G) + (p('aftershock') ? ' damage twice' : ' damage') + ' and stuns for ' + BAL.slamStun + 's', summon: (p('sink') ? 3 : 2) + ' slimes with ' + (p('overfed') ? 35 : BAL.summonHp) + ' HP each',
+    roar: 'Deals ' + roarDmg(G) + ' damage. Heroes hit 30% softer for ' + roarWeak(G) + 's', tea: 'Deals ' + teaDmg(G) + ' damage and slows for ' + BAL.teaSlow + 's' + (p('kettle') ? '. Two mugs' : ''),
+    breath: 'Up to ' + breathDmg(G) * 3 + ' damage, then ' + burn + ' more from burning', swoop: 'Deals ' + swoopDmg(G) + ' damage' + (p('updraft') ? ' and stuns for 1.5s' : '') + ' to everyone on the way' + (p('loop') ? ', there and back' : '') }[k];
 }
 const movesNew = () => movesKnown(G).filter(k => !(G.hintsSeen['mv_' + k] || MOVES[k].lvl === 1));   // learned but not looked at yet
 function openMoves() { UI.overlay = 'moves'; UI.slot = 0; UI.moveAt = movesNew()[0] || movesOf(G)[0]; UI.fresh = movesNew(); for (const k of UI.fresh) G.hintsSeen['mv_' + k] = 1; sfx('page'); saveNow(); }
@@ -5685,7 +5701,7 @@ function endPointer(e, cancel) {
   if (G && (G.phase === 'scout' || G.phase === 'report') && UI.mapPeek) { UI.mapPeek = false; }
   if (G && G.phase === 'raid' && R && UI.iv && PTR.tile >= 0 && !PTR.moved) useIv(UI.iv, PTR.tile);
 }
-function openItem(i) { UI.menu = i; UI.sel = null; showItemInfo(G.items[i]); sfx('tap'); }
+function openItem(i) { UI.menu = i; UI.sel = null; showItemInfo(G.items[i]); { const w = waryTrap(G, i); if (w < 1) { UI.info.l2 = (waryAt(G, i) < 1 ? 'They know this spot: ' : 'They know tiles in its range: ') + Math.round((1 - w) * 100) + '% less damage, except in combos.'; UI.info.c2 = RED; } } sfx('tap'); }
 function useIv(type, i) {
   const r = intervene(R, type, i);
   if (r.ok) { UI.iv = null; sfx(type === 'trigger' ? 'lever' : type); }
@@ -5951,6 +5967,7 @@ function drawMemMarks(c) {
   for (const k in c.mem.tiles) {
     const m = c.mem.tiles[k], px = ix(+k) * TS, py = HUD_H + iy(+k) * TS, col = m.ttl >= 2 ? PLUM : DUSK;
     for (const [ax, ay] of [[2, 2], [20, 2], [2, 20], [20, 20]]) { rect(px + ax, py + ay, 2, 2, INK); rect(px + ax, py + ay, 1, 1, col); rect(px + ax + 1, py + ay, 1, 1, col); rect(px + ax, py + ay + 1, 1, 1, col); }
+    const n = Math.min(3, (m.n || 1) - 1), x0 = px + 12 - Math.floor((n * 4 + 1) / 2); if (n > 0) { rect(x0, py + 1, n * 4 + 1, 5, INK); for (let q = 0; q < n; q++) { rect(x0 + 1 + q * 4, py + 2, 3, 3, RED); rect(x0 + 1 + q * 4, py + 2, 3, 1, BONE); } }
   }
 }
 function drawRoutes(routes, t) {
@@ -6229,7 +6246,7 @@ function stripLines() {
   if (UI.overlay === 'replay' && UI.rp) return replayLines();
   if (UI.overlay === 'plans') return planLines();
   if (UI.overlay === 'moves') return moveLines();
-  if (UI.info) return [[UI.info.l1, BONE], [UI.info.l2, MIST]];
+  if (UI.info) return [[UI.info.l1, BONE], [UI.info.l2, UI.info.c2 || MIST]];
   const out = [];
   if (UI.hint) out.push(['> ' + UI.hint, GOLD]);
   const m = UI.msgs[UI.msgs.length - 1];
@@ -6241,7 +6258,7 @@ function stripLines() {
   if (out.length < 2 && (G.phase === 'build' || G.phase === 'scout')) {
     const cs = G.mem.counters.map(k => COUNTERS[k].name).join(', ');
     const nm = Object.keys(G.mem.tiles).length;
-    out.push([(cs ? 'They know: ' + cs + '.' : 'They have no counters yet.') + (nm ? ' Avoiding ' + nm + (nm === 1 ? ' tile.' : ' tiles.') : ''), MIST]);
+    out.push([(cs ? 'They know: ' + cs + '.' : 'They have no counters yet.') + (nm ? ' Avoiding ' + nm + (nm === 1 ? ' tile.' : ' tiles.') : '') + (Object.keys(G.mem.tiles).some(k => waryAt(G, k) < 1) ? ' Traps hurt less on red squares.' : ''), MIST]);
   }
   return out.slice(0, 2);
 }
@@ -6758,6 +6775,7 @@ function drawReport() {
   sec();
   if (won) {
     L('Gold: +' + rep.gold + (rep.comboGold ? ' (' + rep.comboGold + ' from combos)' : '') + '.', GOLD, 'coin');
+    if (rep.wages) L('Fallen monsters: ' + rep.wages + 'G of their price back.', GOLD, 'coin');
     if (rep.refund && !rep.final) L((rep.night + 1 > NIGHTS.length ? 'Six more done.' : 'Chapter done.') + ' Everything refunded: ' + rep.refund + 'G.', GOLD, 'coin');
     L('Boss HP restored to ' + G.bossHp + '.', GREEN, 'heart');
     if (rep.xp != null) L('+' + rep.xp + ' XP.' + (rep.levels && rep.levels.length ? ' Level ' + rep.levels[rep.levels.length - 1] + '! Pick a perk.' : G.lvl < BAL.maxLvl ? ' ' + G.xp + '/' + xpNeed(G.lvl) + ' to level ' + (G.lvl + 1) + '.' : ''), rep.levels && rep.levels.length ? GOLD : BONE, 'up');
