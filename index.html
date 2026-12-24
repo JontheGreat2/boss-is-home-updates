@@ -18,7 +18,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
 <div id="inset"></div>
 <canvas id="game" width="484" height="264"></canvas>
 <script>
-const GAME_V = 27;
+const GAME_V = 28;
 'use strict';
 // ============================================================
 // THE BOSS IS HOME — data tables (balance lives here)
@@ -11184,7 +11184,7 @@ function drawSlotMenu() {
     button(bx + iw - 148, y + 56, 72, 40, ['House', 'rules'], { tap: () => { m.rules = lastRules(); sfx('page'); } });
     button(bx + iw - 72, y + 56, 72, 40, 'Import', { icon: 'undo', tap: () => showImport(k) });
     text('Or start at a later chapter:', bx, y + 104, DUSK);
-    const SHORT = ['Crypt', 'Furnace', 'Door', 'Attic'], tw = Math.floor((iw - 12) / 4);
+    const SHORT = ['Catacombs', 'Furnace', 'Door', 'Attic'], tw = Math.floor((iw - 12) / 4);
     for (let c = 1; c < CHAPTERS.length; c++) button(bx + (c - 1) * (tw + 4), y + 116, tw, BH, ['Ch ' + (c + 1), SHORT[c - 1]], { tap: () => moveIn(c, k) });
   }
 }
@@ -11376,7 +11376,7 @@ function pauseForBackground() { UI.joy = null; if (G && G.phase === 'raid') UI.p
 document.addEventListener('visibilitychange', () => { if (document.hidden) pauseForBackground(); else if (SND.ac) wakeAudio(); });
 window.addEventListener('focus', () => { if (SND.ac) wakeAudio(); });
 window.addEventListener('blur', pauseForBackground);
-window.addEventListener('resize', resize);
+window.addEventListener('resize', () => { resize(); refitDialog(); });
 window.addEventListener('orientationchange', () => setTimeout(resize, 100));
 // test hooks
 window.BIH = { SND, SFX, buildSound, playInto, toggleMute, get G() { return G; }, get R() { return R; }, set G(v) { G = v; }, UI, startGame, saveNow: () => saveNow(), openSlot: k => openSlot(k), slotInfo: k => slotInfo(k), exportText: k => exportText(k), importText: (k, t) => importText(k, t), choosePerk: id => choosePerk(G, id), takePerk: () => takePerk(), setPhase, tryPlace, finishNight, stepRaid, BTN };
@@ -12296,35 +12296,56 @@ function importText(k, txt) {
   return g;
 }
 
-// A plain text box over the canvas, for copying and pasting saves.
+// A text box over the canvas, for copying and pasting saves. Frame, letters and buttons are the game's own pictures;
+// only the text field itself belongs to the browser, so the phone can select and paste in it.
+function pictured(w, h, draw) {   // draws in game units on a canvas of its own, shown at the game's scale
+  const c = mkCanvas(Math.ceil(w) * RES, Math.ceil(h) * RES), u = cv.getBoundingClientRect().width / W, old = ctx;
+  ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false; ctx.scale(RES, RES); try { draw(); } finally { ctx = old; }
+  c.style.cssText = 'display:block;image-rendering:' + cv.style.imageRendering + ';width:' + Math.ceil(w) * u + 'px;height:' + Math.ceil(h) * u + 'px'; return c;
+}
+function lettered(el, s, col, big) {   // the words stay in the page for screen readers, at no size
+  el.textContent = s; el.style.fontSize = '0'; el.style.lineHeight = '0'; if (!s) return;
+  el.append(big ? pictured(bigW(s) + 4, 15, () => bigText(s, 2, 2, col, null, WINE)) : pictured(textW(s) + 2, 11, () => text(s, 1, 1, col)));
+}
 function textDialog(o) {
   closeTextDialog();
-  const P = PAL, el = document.createElement('div');
+  const P = PAL, r = cv.getBoundingClientRect(), u = r.width / W, el = document.createElement('div'), box = document.createElement('div');
   el.id = 'textdlg';
-  el.style.cssText = 'position:fixed;inset:0;z-index:10;background:' + P[0] + ';display:flex;flex-direction:column;gap:10px;box-sizing:border-box;' +
-    'padding:calc(env(safe-area-inset-top) + 12px) calc(env(safe-area-inset-right) + 16px) calc(env(safe-area-inset-bottom) + 12px) calc(env(safe-area-inset-left) + 16px);' +
-    'font:16px/1.3 monospace;color:' + P[5] + ';touch-action:auto;';
-  const h = document.createElement('div'); h.textContent = o.title; h.style.cssText = 'color:' + P[9] + ';font-weight:bold';
-  const note = document.createElement('div'); note.textContent = o.note || ''; note.style.cssText = 'color:' + P[4];
+  el.style.cssText = 'position:fixed;inset:0;z-index:10;background:' + P[0] + ';touch-action:auto;';
+  // shorter than the game's own window when a keyboard takes half the screen
+  box.style.cssText = 'position:absolute;box-sizing:border-box;left:' + r.left + 'px;width:' + r.width + 'px;top:max(' + r.top + 'px, env(safe-area-inset-top));height:min(' + r.height + 'px, calc(100% - ' + r.top + 'px));overflow:hidden;' +
+    'display:flex;flex-direction:column;gap:' + 5 * u + 'px;padding:' + 13 * u + 'px ' + 16 * u + 'px;';
+  const rim = pictured(W, VIEW_H, () => drawPlate('frame', 2, 2, W - 4, VIEW_H - 4, framePlate)); rim.style.position = 'absolute'; rim.style.left = rim.style.top = '0'; const tint = document.createElement('style'); tint.textContent = '#textdlg textarea::selection{background:' + P[14] + ';color:' + P[5] + '}'; el.append(tint);
+  const h = document.createElement('div'); lettered(h, o.title, GOLD, true);
+  const note = document.createElement('div'); lettered(note, o.note || '', MIST);
   const ta = document.createElement('textarea');
   ta.value = o.text || ''; ta.readOnly = !!o.readOnly; ta.spellcheck = false; ta.placeholder = o.placeholder || '';
-  ta.style.cssText = 'flex:1;min-height:60px;resize:none;background:' + P[1] + ';color:' + P[5] + ';border:2px solid ' + P[3] + ';border-radius:0;' +
+  ta.style.cssText = 'box-sizing:border-box;flex:1;min-height:34px;resize:none;background:' + P[1] + ';color:' + P[5] + ';border:' + u + 'px solid ' + P[3] + ';border-radius:0;' +
     'font:13px/1.25 monospace;padding:8px;-webkit-user-select:text;user-select:text;outline:none;';
-  const err = document.createElement('div'); err.style.cssText = 'color:' + P[7] + ';min-height:1.3em';
-  const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:10px;justify-content:flex-end';
-  const btn = (label, primary, fn) => {
-    const b = document.createElement('button'); b.textContent = label;
-    b.style.cssText = 'min-height:48px;min-width:110px;padding:0 16px;font:bold 16px monospace;border-radius:0;cursor:pointer;' +
-      'background:' + (primary ? P[6] : P[2]) + ';color:' + (primary ? P[9] : P[5]) + ';border:2px solid ' + (primary ? P[9] : P[3]) + ';';
-    b.addEventListener('click', e => { e.preventDefault(); fn(); });
-    row.appendChild(b); return b;
-  };
-  for (const b of o.buttons) btn(b.label, b.primary, () => b.fn(ta.value, msg => { err.textContent = msg; }, ta));
-  el.append(h, note, ta, err, row);
+  const err = document.createElement('div'), row = document.createElement('div');
+  err.style.cssText = 'flex:1;align-self:center'; row.style.cssText = 'display:flex;gap:' + 4 * u + 'px;height:' + BH * u + 'px';
+  row.append(err);
+  for (const b of o.buttons) {
+    const q = document.createElement('button'), w = Math.max(84, textW(b.label) + 30), up = [false, true].map(held => pictured(w, BH, () => { const st = b.primary ? (held ? 'goldpress' : 'gold') : held ? 'press' : ''; drawPlate('btn' + st, 0, 0, w, BH, btnPlate(w, BH, st)); text(b.label, w / 2, 14 + (held ? 1 : 0), b.primary ? GOLD : BONE, 'center', null, true); }));
+    const look = held => up.forEach((c, k) => { c.style.display = !!k === held ? 'block' : 'none'; });
+    q.textContent = b.label; for (const c of up) { c.style.pointerEvents = 'none'; q.append(c); }      // the button itself takes the press, never the picture that is swapped
+    q.style.cssText = 'padding:0;border:0;background:none;font-size:0;line-height:0;cursor:pointer;border-radius:0'; look(false);
+    q.addEventListener('pointerdown', () => look(true)); for (const n of ['pointerup', 'pointerleave', 'pointercancel']) q.addEventListener(n, () => look(false));
+    q.addEventListener('click', e => { e.preventDefault(); sfx('tap'); b.fn(ta.value, msg => lettered(err, msg, /^Copied/.test(msg) ? GREEN : RED), ta); });
+    row.append(q);
+  }
+  for (const c of [h, note, ta, row]) c.style.position = 'relative';
+  box.append(rim, h, note, ta, row); el.append(box);
   for (const ev of ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'wheel']) el.addEventListener(ev, e => e.stopPropagation(), { passive: true });
   document.body.appendChild(el);
-  UI.dialog = true;
+  UI.dialog = true; UI.dlg = { o, w: innerWidth, h: innerHeight };
   if (o.readOnly) { ta.focus(); ta.select(); } else setTimeout(() => ta.focus(), 50);
+}
+// a keyboard only makes the page shorter; a turned or resized screen needs the box drawn again
+function refitDialog() {
+  const el = document.getElementById('textdlg'), D = UI.dlg; if (!el) return;
+  el.style.display = portrait ? 'none' : ''; if (portrait || (innerWidth === D.w && innerHeight <= D.h)) return;
+  textDialog(Object.assign({}, D.o, { text: el.querySelector('textarea').value }));
 }
 function closeTextDialog() { const el = document.getElementById('textdlg'); if (el) el.remove(); UI.dialog = false; }
 function copyText(ta, done) {   // done(true) only once the text really is on the clipboard
