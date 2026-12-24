@@ -18,7 +18,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
 <div id="inset"></div>
 <canvas id="game" width="484" height="264"></canvas>
 <script>
-const GAME_V = 28;
+const GAME_V = 29;
 'use strict';
 // ============================================================
 // THE BOSS IS HOME — data tables (balance lives here)
@@ -6977,6 +6977,12 @@ const ICON_SRC = {
   play: ['000000000','011000000','011110000','011111100','011111110','011111100','011110000','011000000','000000000'],
   pause: ['000000000','011001100','011001100','011001100','011001100','011001100','011001100','011001100','000000000'],
   undo: ['000000000','000100000','001100000','011111110','001100001','000100001','000000001','000111110','000000000'],
+  redo: ['000000000','000001000','000001100','011111110','100001100','100001000','100000000','011111000','000000000'],
+  plus: ['000000000','000111000','000111000','011111110','011111110','011111110','000111000','000111000','000000000'],
+  hammer: ['011111100','111111110','111111111','011111100','000110000','000110000','000110000','000110000','000110000'],
+  next: ['000000000','001100000','001110000','001111000','001111100','001111000','001110000','001100000','000000000'],
+  gear: ['000010000','010111010','001111100','011000110','111000111','011000110','001111100','010111010','000010000'],
+  phone: ['001111100','001000100','101000101','101000101','101000101','101000101','001000100','001010100','001111100'],
   book: ['111111100','100000110','101110101','100000101','101110101','100000101','111111101','010000001','001111111'],
   party: ['000111000','001111100','001010100','001111100','000111000','011111110','111111111','111111111','111111111'],
   map: ['111111111','101000101','100101001','100010001','100101001','101000101','100101001','101000101','111111111'],
@@ -7223,7 +7229,7 @@ function newCampaign(seed, opt) {
   return c;
 }
 function snapshot(c) {
-  const o = Object.assign({}, c); delete o.morning; delete o.chapterSnap; delete o.undo; delete o.slot;
+  const o = Object.assign({}, c); delete o.morning; delete o.chapterSnap; delete o.undo; delete o.redo; delete o.slot;
   return JSON.stringify(o);
 }
 // The three attacks the boss takes into a fight: whatever was picked, minus the unknown and the not yet learned.
@@ -7243,11 +7249,13 @@ function restore(c, snap) {
   for (const k of Object.keys(c)) delete c[k];
   Object.assign(c, o, keep);
   fillDefaults(c);
-  c.undo = [];
+  c.undo = []; c.redo = [];
 }
 function fillDefaults(c) {
   const d = { lvl: 1, xp: 0, perks: [], pending: 0, offer: null, endless: false, rules: [], mix: 0, book: {}, stats: { won: 0, lost: 0, retries: 0 }, hintsSeen: {}, roster: [], uid: 1, bossHp: BAL.bossHp, stars: 0, jobsHad: [] };
   for (const k in d) if (c[k] == null) c[k] = d[k];
+  for (const k in c.items) if (!c.items[k] || !ITEMS[c.items[k].t]) { if (c.items[k]) c.gold += c.items[k].spent || 0; delete c.items[k]; }   // from a newer version: money back
+  if (!planOk({ ch: 0, items: c.fallen })) c.fallen = [];
   if (!c.trophies) { c.trophies = {}; for (const k in TROPHIES) if (c.night > TROPHIES[k].night) c.trophies[k] = 1; }   // older saves: nights already won count
   c.boss = whoOf(c); c.moves = movesOf(c);
   c.roster = c.roster.filter(h => h && !h.champ && !h.nem);
@@ -7300,7 +7308,7 @@ function startMorning(c, champs, rival, foeDone) {
   c.job = c.special ? null : pickJob(c);
   c.phase = 'scout';
   c.report = null;
-  c.undo = [];
+  c.undo = []; c.redo = [];
   c.scenes = morningScenes(c, champs, rival, foeDone);
   c.morning = snapshot(c);
 }
@@ -7356,8 +7364,14 @@ function canPlace(c, t, i) {
   }
   return { ok: true };
 }
-function pushUndo(c) { c.undo = c.undo || []; c.undo.push(JSON.stringify({ items: c.items, gold: c.gold })); if (c.undo.length > 60) c.undo.shift(); }
-function undo(c) { if (!c.undo || !c.undo.length) return false; const s = JSON.parse(c.undo.pop()); c.items = s.items; c.gold = s.gold; return true; }
+function pushUndo(c) { c.redo = []; c.undo = c.undo || []; c.undo.push(JSON.stringify({ items: c.items, gold: c.gold })); if (c.undo.length > 60) c.undo.shift(); }
+function stepBack(c, from, to) {
+  if (!c[from] || !c[from].length) return false;
+  (c[to] = c[to] || []).push(JSON.stringify({ items: c.items, gold: c.gold }));
+  const s = JSON.parse(c[from].pop()); c.items = s.items; c.gold = s.gold; return true;
+}
+function undo(c) { return stepBack(c, 'undo', 'redo'); }
+function redo(c) { return stepBack(c, 'redo', 'undo'); }
 function placeItem(c, t, i, dir) {
   const r = canPlace(c, t, i); if (!r.ok) return r;
   pushUndo(c);
@@ -7421,6 +7435,7 @@ function createRaid(c) {
     stats: { prevented: 0, careful: 0, healed: 0, detected: 0, trapDmg: 0, monDmg: 0, bossDmg: 0, shielded: 0, dodged: 0 },
     garrow: 3, ambrose: null, mons: [], lastMsgT: -9,
     hp0: c.bossHp, staff0: 0, dread: perk(c, 'reign') || occOf(c).dread ? dreadMax({ c }) : Math.min(dreadMax({ c }), BAL.dreadStart + (perk(c, 'terror') ? 1 : 0) + (c.tonight && c.tonight.dread || 0)), dreadT: 0, dark: 0, plotT: BAL.plotFirst, plots: 0, manual: false, fight: null, moves: movesOf(c), fightOn: false, fights: 0 };
+  R.did = {}; R.byBoss = [0, 0]; R.src = null;      // damage and heroes put down, for every trap by its tile
   R.tape = { v: 1, ch, mix, items: planItems(c.items), h: [], ev: [], n: 0 };
   for (let i = 0; i < GW * GH; i++) R.rt.push({ cd: 0, fire: 0, fireTick: 0, burnt: false, occ: 0, disarmed: false, open: 0 });
   // devices, plates, rubble, monsters
@@ -7526,6 +7541,19 @@ function stepRaid(R, dt) {
 
 // ---------- damage ----------
 function counterRed(c, cat) { return hasCounter(c, cat) && gearOf(c, cat).red || 0; }
+// every blow is written down for the trap or monster behind it. Burns, bleeding and poison count for whoever started them
+function creditHit(R, u, amt, cat, o) {
+  const n = Math.min(amt, Math.max(0, u.hp)), k = n > 0 && amt >= u.hp ? 1 : 0;
+  if (cat === 'boss') { R.byBoss[0] += n; R.byBoss[1] += k; return; }
+  const by = u.by || (u.by = {}); let i = o.src != null ? o.src : R.src;
+  if (i == null) i = by[cat] != null ? by[cat] : by.any; else { by[cat] = i; by.any = i; }
+  if (i == null || !R.c.items[i]) return;
+  const q = R.did[i] || (R.did[i] = [R.c.items[i].t, 0, 0]); q[1] += n; q[2] += k;
+}
+// runs a trap's routine with its own tile on record; a trap set off by another gets the credit for its own part
+function credited(fn, who) {
+  return (R, ...a) => { const was = R.src, i = who(R, ...a); if (i != null && R.c.items[i]) R.src = i; try { return fn(R, ...a); } finally { R.src = was; } };
+}
 function hurt(R, u, amt, cat, o) {
   o = o || {};
   if (u.dead || u.gone) return 0;
@@ -7557,6 +7585,7 @@ function hurt(R, u, amt, cat, o) {
   if (o.careful && !combo && !(u.s.distract > 0)) { const b = amt; amt *= (typeof o.careful === 'number' ? o.careful : BAL.carefulMult); R.stats.careful += b - amt; }
   if (o.trap && o.tile != null && !combo && !(u.s.distract > 0) && u.trait !== 'reckless') { const b = amt; amt *= waryAt(R.c, o.tile); R.stats.wary = (R.stats.wary || 0) + b - amt; }
   amt = Math.max(1, Math.round(amt));
+  creditHit(R, u, amt, cat, o);
   u.hp -= amt; u.flash = 2; u.hurtT = 0.25;
   R.dmgCat[cat] = (R.dmgCat[cat] || 0) + amt;
   u.hurtBy[cat] = (u.hurtBy[cat] || 0) + amt; tapeHurt(R, u, amt, cat);
@@ -8115,7 +8144,7 @@ function dropLamp(R, i, careful) {
 function jabSides(R, h, i) {   // stepping onto a tile next to side spikes
   for (const [dx, dy] of DIRS) { const x = ix(i) + dx, y = iy(i) + dy; if (!inb(x, y)) continue;
     const j = idx(x, y), it = R.c.items[j]; if (!it || it.t !== 'spikes' || it.lvl < 3 || R.rt[j].disarmed || h.dead || h.gone) continue;
-    const P = params(it); if (P.side) { rt_open(R, j); cue(R, 'spikes', h.x); hurt(R, h, P.side, 'spikes', { trap: true, tile: i }); } }
+    const P = params(it); if (P.side) { rt_open(R, j); cue(R, 'spikes', h.x); hurt(R, h, P.side, 'spikes', { trap: true, tile: i, src: j }); } }
 }
 // every tile from which the throne can still be walked to; walls may close off a pocket somewhere
 function openFloor(R) {
@@ -8210,7 +8239,7 @@ function updateDevice(R, i, dt) {
 function burnFloor(R, i, t) {      // fire on the bare floor; anything that burns catches
   const it = R.c.items[i]; if (it && it.t === 'water' || !walkableBasic(R.terr, R.c.items, i) || R.terr[i] === T_THRONE || R.terr[i] === T_DOOR) return;
   if (it && FLAMMABLE[it.t] && !R.rt[i].burnt) { ignite(R, i); return; }
-  const rt = R.rt[i]; if (!(rt.fire > 0)) { rt.fireTick = 0.3; rt.fkey = 'grease'; } rt.fire = Math.max(rt.fire || 0, t);
+  const rt = R.rt[i]; if (!(rt.fire > 0)) { rt.fireTick = 0.3; rt.fkey = 'grease'; rt.by = R.src; } rt.fire = Math.max(rt.fire || 0, t);
 }
 function shootSlits(R, i, it, P) {
   let n = 0;
@@ -8363,13 +8392,13 @@ function updateFire(R, dt) {
     if (rt.winchT > 0) { rt.winchT -= dt; if (rt.winchT <= 0) { rt.fell = false; cue(R, 'winch', ix(i)); floatText(R, ix(i) + 0.5, iy(i), 'UP', BONE); } }
     if (rt.haze > 0) {
       rt.haze -= dt; rt.hazeT -= dt;
-      if (rt.hazeT <= 0) { const P = params(R.c.items[i]); rt.hazeT = 0.8; for (const j of cloudTiles(R, i, P.puff)) { addFx(R, { type: 'cloud', i: j, life: 0.9, max: 0.9 }); for (const h of heroesOn(R, j)) poison(R, h, P.poison, P.poisonT, 'poison'); } }
+      if (rt.hazeT <= 0) { const P = params(R.c.items[i]); rt.hazeT = 0.8; for (const j of cloudTiles(R, i, P.puff)) { addFx(R, { type: 'cloud', i: j, life: 0.9, max: 0.9 }); for (const h of heroesOn(R, j)) { poison(R, h, P.poison, P.poisonT, 'poison'); (h.by = h.by || {}).poison = i; } } }
     }
     if (!(rt.fire > 0)) continue;
     rt.fire -= dt; rt.fireTick -= dt;
     if (rt.fireTick <= 0) {
       rt.fireTick = 0.5; const it2 = R.c.items[i];
-      for (const h of heroesOn(R, i)) { hurt(R, h, BAL.groundFireDps * 0.5 * (it2 && it2.t === 'oil' && params(it2).heat || 1), 'fire', { hazard: true, tile: i, combo: rt.fkey || 'grease', quiet: true }); if (!h.dead) h.s.burn = BAL.burnTime; }
+      for (const h of heroesOn(R, i)) { hurt(R, h, BAL.groundFireDps * 0.5 * (it2 && it2.t === 'oil' && params(it2).heat || 1), 'fire', { hazard: true, tile: i, combo: rt.fkey || 'grease', quiet: true, src: it2 && FLAMMABLE[it2.t] ? i : rt.by }); if (!h.dead) h.s.burn = BAL.burnTime; }
       for (const m of R.units) if (m.k === 'm' && !m.dead && m.type === 'slime' && !m.hot && tileOf(m) === i) makeHot(R, m);
     }
   }
@@ -8476,6 +8505,12 @@ function monAttack(R, m, h) {
 
 // ---------- interventions (spend Dread) ----------
 // Called by the interface between simulation steps, so raids stay deterministic for a given input log.
+iceFire = credited(iceFire, (R, i) => i); dropLamp = credited(dropLamp, (R, i) => i); ventFire = credited(ventFire, (R, i) => i); coilFire = credited(coilFire, (R, i) => i);
+shootSlits = credited(shootSlits, (R, i) => i); sporePuff = credited(sporePuff, (R, i) => i); explode = credited(explode, (R, i) => i); ignite = credited(ignite, (R, i) => i);
+enterTile = credited(enterTile, (R, h, i) => i); springHit = credited(springHit, (R, h, it) => { for (const k in R.c.items) if (R.c.items[k] === it) return +k; return null; });
+monAttack = credited(monAttack, (R, m) => m.home); boneBurst = credited(boneBurst, (R, m) => m.home); monDie = credited(monDie, (R, m) => m.home);
+// monsters that fell last night and have not been bought again
+function fallenLeft(c) { return (c.fallen || []).filter(q => !c.items[q[0]]); }
 function canIntervene(R) { return !R.over && !R.fightOn && R.dread >= 1; }
 function intervene(R, type, i) {
   if (R.over) return { ok: false, why: 'The night is over.' };
@@ -8836,6 +8871,7 @@ function resolveAct(R) {
       const ang = Math.acos(clamp((dx * F.aim[0] + dy * F.aim[1]) / (d || 1), -1, 1));
       if (d < 0.6 || ang <= cleaveA(R)) { hurt(R, h, cleaveDmg(R.c), 'boss', {}); hit.push(h.id); if (tenant(R.c).cleaveHeal) bossHeal(R, tenant(R.c).cleaveHeal); if (!h.dead) { clawEffects(R, h); h.ax += dx / (d || 1) * 0.35; h.ay += dy / (d || 1) * 0.35; } }
     }
+    if (hit.length) addFx(R, { type: 'stop', s: 0.04, life: 0.08, max: 0.08 });      // the claws catch for a moment
     if (perk(R.c, 'shockwave')) { F.waves.push({ x: F.bx, y: F.by, ax: F.aim[0], ay: F.aim[1], d: 0.6, hit }); cue(R, 'blast', F.bx); }
   } else if (a.type === 'slam') {
     slamHit(R, F.bx, F.by);
@@ -8947,13 +8983,17 @@ function analyseLoss(R) {
   out.sort((a, b) => b.score - a.score);
   return out[0];
 }
+function doneBy(c, R) {   // by kind of trap, the busiest first
+  const m = {}; for (const [i, t] of R.tape.items) { const q = m[t] || (m[t] = [t, 0, 0, 0]), d = R.did[i]; q[1]++; if (d) { q[2] += d[1]; q[3] += d[2]; } }
+  return Object.values(m).sort((a, b) => b[2] - a[2]);
+}
 function finishNight(c, R) {
   const rep = { night: c.night, result: R.result, kills: R.kills, fled: R.fled.map(h => h.name), reached: R.reached,
     bossHpEnd: Math.max(0, Math.round(R.bossHp)), newCombos: R.newCombos.slice(), comboGold: R.comboGold, lesson: null, cause: null, tip: null,
     best: null, gold: 0, line: '', dmgCat: Object.assign({}, R.dmgCat), unstuck: R.stats.unstuck || 0 };
   let best = null, bv = 0; for (const k in R.comboCount) if (R.comboCount[k] > bv) { bv = R.comboCount[k]; best = k; }
   rep.best = best ? (COMBOS[best] ? COMBOS[best].name : comboFallbackName(best)) + ' x' + bv : null;
-  rep.tape = tapeEnd(R); c.last = { ch: R.ch, mix: R.mix, night: c.night, items: R.tape.items };
+  rep.tape = tapeEnd(R); c.last = { ch: R.ch, mix: R.mix, night: c.night, items: R.tape.items, did: R.did }; rep.did = doneBy(c, R); rep.byBoss = R.byBoss;
   const rng = RNG(c.seed + c.night * 3);
   if (R.result === 'lost') {
     const a = analyseLoss(R); rep.cause = a.cause; rep.tip = a.tip; rep.line = pick(rng, LOSS_LINES);
@@ -9020,10 +9060,12 @@ function finishNight(c, R) {
   for (const h of R.fled) if (!h.champ && !h.nem) c.roster.push(Object.assign({}, h.rec, { lvl: h.rec.lvl + 1, lastHurt: topCat(h.hurtBy), remark: null, returning: false }));
   { const keep = Math.max(8, Math.ceil(c.party.length * 0.7)); if (c.roster.length > keep) c.roster = c.roster.slice(-keep); }
   // dead monsters must be bought again (unless the union says otherwise)
+  c.fallen = []; const stood = planItems(c.items);
   if (!perk(c, 'union')) for (const m of R.units) if (m.k === 'm' && m.final && !m.child && c.items[m.home] && c.items[m.home].t === m.type) {
     const P = params(c.items[m.home]);
     if (!P.pair || R.units.filter(o => o.k === 'm' && o.home === m.home && !o.child).every(o => o.final)) { const back = Math.floor(c.items[m.home].spent * BAL.deadRate); c.gold += back; rep.wages = (rep.wages || 0) + back; delete c.items[m.home]; }
   }
+  c.fallen = stood.filter(q => !c.items[q[0]]);      // so that one tap can call them back
   // experience: kills, new combos, surviving the night
   const unpaid = Object.keys(R.combos).filter(k => !c.paid[k]); for (const k of unpaid) c.paid[k] = 1;
   rep.xp = R.kills * BAL.xpKill + unpaid.length * BAL.xpCombo + BAL.xpNight + (R.reached ? 0 : BAL.xpClean) + (rep.rival ? RIVAL.xp : 0) + (rep.foe && rep.foe.done ? ENEMY.lastXp : 0);
@@ -9034,7 +9076,7 @@ function finishNight(c, R) {
   rep.final = c.night === NIGHTS.length && !c.endless;
   if (rep.chapterDone) {
     let refund = 0; for (const k in c.items) refund += c.items[k].spent;
-    c.gold += refund; c.items = {}; c.mem.tiles = {}; c.bossHp = BAL.bossHp; rep.refund = refund;
+    c.gold += refund; c.items = {}; c.fallen = []; c.mem.tiles = {}; c.bossHp = BAL.bossHp; rep.refund = refund;
   }
   if (rep.final) c.scenes = ['after:cogg'];
   c.phase = 'report'; c.report = rep;
@@ -9242,7 +9284,8 @@ function buildSound(ac) {   // master volume and a limiter, so a pile-up of trap
   const n = ac.createBuffer(1, ac.sampleRate, ac.sampleRate), d = n.getChannelData(0), r = RNG(7);
   for (let i = 0; i < d.length; i++) d[i] = r() * 2 - 1;
   const N = 24, re = new Float32Array(N), im = new Float32Array(N); for (let k = 1; k < N; k++) re[k] = 2 / (k * Math.PI) * Math.sin(k * Math.PI * 0.2);
-  return { ac, out: g, noise: n, pulse: ac.createPeriodicWave(re, im) };
+  const fx = ac.createGain(); fx.connect(g);      // the effects have a volume of their own, apart from the music
+  return { ac, out: g, fx, noise: n, pulse: ac.createPeriodicWave(re, im) };
 }
 function wakeAudio() {
   if (!SND.ac) { try { const ac = new (window.AudioContext || window.webkitAudioContext)(); Object.assign(SND, buildSound(ac)); } catch (e) { SND.ac = null; return; } }
@@ -9250,8 +9293,8 @@ function wakeAudio() {
 }
 function sleepAudio() { if (SND.ac) try { const p = SND.ac.suspend(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
 function playInto(S, kind, t, pan, onEnd) {   // schedules one effect; also used by the tests with an offline context
-  const ac = S.ac; let dest = S.out, len = 0;
-  if (pan && ac.createStereoPanner) { dest = ac.createStereoPanner(); dest.pan.value = pan; dest.connect(S.out); }
+  const ac = S.ac; let dest = S.fx || S.out, len = 0;
+  if (pan && ac.createStereoPanner) { dest = ac.createStereoPanner(); dest.pan.value = pan; dest.connect(S.fx || S.out); }
   for (const v of SFX[kind]) {
     const [w, dt, f0, f1, dur, lev, type] = v, vol = lev * (SFX_GAIN[kind] || 1), at = t + dt, g = ac.createGain(); let src;
     len = Math.max(len, dt + dur);
@@ -9272,6 +9315,7 @@ function playInto(S, kind, t, pan, onEnd) {   // schedules one effect; also used
 function sfx(kind, x) {   // x: 0..1 across the room
   const S = SND; S.n++;
   if (!SFX[kind] || S.muted || !S.ac || S.ac.state !== 'running') return;
+  if (S.fx && typeof prefs === 'function') S.fx.gain.value = VOLS[prefs().snd];
   const now = S.ac.currentTime;
   if (now - (S.last[kind] == null ? -9 : S.last[kind]) < (SFX_GAP[kind] || 0.04)) return;
   if (S.live > 22 && !SFX_LOUD[kind]) return;
@@ -9355,7 +9399,7 @@ function tickMusic() {
   if (!SND.ac || SND.ac.state !== 'running') return;
   if (!MUS.bus) { MUS.bus = SND.ac.createGain(); MUS.bus.gain.value = 0; MUS.bus.connect(SND.out); }
   const now = SND.ac.currentTime, off = SND.muted || !MUS.on, [tune, mood] = musicWant(), T = TUNES[tune];
-  const fresh = tune !== MUS.tune, vol = off || fresh ? 0 : MOODS[mood].vol;
+  const fresh = tune !== MUS.tune, vol = off || fresh ? 0 : MOODS[mood].vol * VOLS[prefs().mus];
   if (vol !== MUS.want) { MUS.want = vol; MUS.bus.gain.cancelScheduledValues(now); MUS.bus.gain.setTargetAtTime(vol, now, off ? 0.03 : 0.25); }
   if (off) { MUS.next = 0; return; }
   if (fresh) { if (MUS.next && MUS.next > now - 0.6 && MUS.tune >= 0 && !MUS.swap) { MUS.swap = now + 0.7; } if (!MUS.swap || now >= MUS.swap) { MUS.swap = 0; MUS.tune = tune; MUS.step = 0; MUS.next = now + 0.1; } return; }   // the old tune fades out first
@@ -9740,8 +9784,9 @@ function advanceHint() { UI.hint = UI.hintList.shift() || null; UI.hintT = 0; }
 function setPhase(p) {
   BTN.length = 0; PTR.btn = null;   // buttons of the old screen are gone
   G.phase = p; UI.menu = null; UI.overlay = null; UI.info = null; UI.drag = null; UI.stroke = null; UI.move = null; UI.mapPeek = false; UI.reply = null; UI.sc = null;
+  UI.sell = false;
   if (p === 'build') { UI.sel = null; routesDirty(); }
-  if (p === 'raid') { R = createRaid(G); UI.stains = []; UI.floats = []; BLEND.was = null; BLEND.slip.clear(); R.manual = true; UI.view = 'dungeon'; UI.outro = null; UI.wipe = null; UI.iv = null; UI.joy = null; UI.paused = false; UI.raidEndT = 0; UI.logSeen = 0; G.undo = []; UI.banner = { t: 1.8, max: 1.8, big: G.special ? 'TONIGHT' : 'NIGHT ' + (G.night + 1), small: G.party.length + ' heroes at the door. They look keen.', col: GOLD }; }
+  if (p === 'raid') { R = createRaid(G); UI.stains = []; UI.floats = []; BLEND.was = null; BLEND.slip.clear(); R.manual = true; UI.view = 'dungeon'; UI.outro = null; UI.wipe = null; UI.iv = null; UI.joy = null; UI.paused = false; UI.watch = null; G.redo = []; UI.raidEndT = 0; UI.logSeen = 0; G.undo = []; UI.banner = { slim: true, y: clearRow(), t: 1.2, max: 1.2, big: G.special ? 'TONIGHT' : 'NIGHT ' + (G.night + 1), small: G.party.length + ' heroes at the door. They look keen.', col: GOLD }; }
   loadHints();
   if (typeof saveNow === 'function') saveNow();
 }
@@ -9786,7 +9831,9 @@ function paintTo(x, y) {
   for (let k = 1; k <= steps && !K.done; k++) {
     const i = gridTileAt(K.x + (x - K.x) * k / steps, K.y + (y - K.y) * k / steps);
     if (i < 0 || i === K.last) continue;
-    K.last = i; if (G.items[i]) continue;
+    K.last = i;
+    if (UI.sell) { if (G.items[i]) { K.got = (K.got || 0) + sellValue(G.items[i], G); sellItem(G, i); K.n++; sfx('sell'); buzz(0); routesDirty(); say('Sold ' + K.n + ' for ' + K.got + 'G.', GOLD, 2.5); } continue; }
+    if (G.items[i]) continue;
     const r = placeItem(G, UI.sel, i);
     if (r.ok) { K.n++; sfx(UI.sel === 'wall' ? 'stone' : 'place'); routesDirty(); }
     else { UI.flashTile = { i, t: 0.4 }; say(r.why, RED); if (itemCost(G, UI.sel) > G.gold) { K.done = true; sfx('no'); } }
@@ -9818,6 +9865,7 @@ cv.addEventListener('pointerdown', e => {
   if (G && G.phase === 'build' && !UI.overlay) {
     const t = gridTileAt(x, y);
     if (UI.move != null) { if (t >= 0) UI.drag = { move: UI.move, active: true }; }
+    else if (t >= 0 && UI.sell) startStroke(x, y);
     else if (t >= 0 && UI.sel && UI.paint) { if (G.items[t]) PTR.tile = t; startStroke(x, y); }
     else if (t >= 0 && G.items[t]) PTR.tile = t;
     else if (t >= 0 && UI.sel) UI.drag = { t: UI.sel, active: true };
@@ -9859,6 +9907,7 @@ function endPointer(e, cancel) {
   }
   if (G && (G.phase === 'scout' || G.phase === 'report') && UI.mapPeek) { UI.mapPeek = false; }
   if (G && G.phase === 'raid' && R && UI.iv && PTR.tile >= 0 && !PTR.moved) useIv(UI.iv, PTR.tile);
+  else if (G && G.phase === 'raid' && R && !UI.iv && !R.fightOn && !UI.overlay && !PTR.moved && x < GRID_W && y > HUD_H && y < VIEW_H - STRIP_H) tapRaid(x, y);
 }
 function openItem(i) { UI.menu = i; UI.sel = null; showItemInfo(G.items[i]); { const w = waryTrap(G, i); if (w < 1) { UI.info.l2 = (waryAt(G, i) < 1 ? 'They know this spot: ' : 'They know tiles in its range: ') + Math.round((1 - w) * 100) + '% less damage, except in combos.'; UI.info.c2 = RED; } } sfx('tap'); }
 function useIv(type, i) {
@@ -9888,12 +9937,13 @@ window.addEventListener('keydown', e => {
     const k = e.key.toLowerCase(), want = R.moves[{ j: 0, '1': 0, k: 1, '2': 1, l: 2, '3': 2 }[k]];
     if (want) { R.fight.want = want; return; }
   }
-  if (e.key === 'z' && (e.ctrlKey || e.metaKey) && G.phase === 'build') doUndo();
+  if (e.key.toLowerCase() === 'z' && (e.ctrlKey || e.metaKey) && G.phase === 'build') { if (e.shiftKey) doRedo(); else doUndo(); }
   if (e.key === ' ' && G.phase === 'raid') UI.paused = !UI.paused;
   if (e.key === 'Escape') backAction();
 });
 function backAction() {
   if (UI.dialog) { closeTextDialog(); return true; }
+  if (UI.overlay === 'set') { UI.overlay = 'menu'; return true; }
   if (UI.slotMenu) { if (UI.slotMenu.who) UI.slotMenu.who = null; else if (UI.slotMenu.rules) UI.slotMenu.rules = null; else if (UI.slotMenu.confirm) UI.slotMenu.confirm = false; else UI.slotMenu = null; return true; }
   if (!G) return false;
   if (G.phase === 'ending' || sceneOn()) { goTitle(); return true; }
@@ -9902,6 +9952,8 @@ function backAction() {
   if (UI.menu != null) { UI.menu = null; return true; }
   if (UI.overlay) { UI.overlay = null; return true; }
   if (UI.move != null) { UI.move = null; return true; }
+  if (UI.sell) { UI.sell = false; return true; }
+  if (UI.watch != null && G.phase === 'raid') { UI.watch = null; return true; }
   if (UI.sel) { UI.sel = null; return true; }
   if (G.phase === 'raid') { if (UI.paused) UI.overlay = 'leave'; else UI.paused = true; return true; }
   UI.overlay = 'menu'; return true;
@@ -9943,6 +9995,7 @@ function showItemInfo(it) {
 }
 
 // ---------- buttons ----------
+const ICON_COL = {};
 function button(x, y, w, h, label, opts) {
   opts = opts || {};
   const b = { x, y, w, h, tap: opts.tap, long: opts.long, drag: opts.drag, label: Array.isArray(label) ? label.join(' ') : label };
@@ -9957,10 +10010,11 @@ function button(x, y, w, h, label, opts) {
   const lines = label == null ? [] : Array.isArray(label) ? label : [label];
   const lw = lines.length ? Math.max(...lines.map(l => textW(l))) : 0;
   const lh = LH, th = lines.length * lh - 3;
+  const icol = dis ? DUSK : opts.icol != null ? opts.icol : opts.col == null && ICON_COL[opts.icon] != null ? ICON_COL[opts.icon] : col;
   let ic = opts.icon, tx = x + w / 2;
   if (ic && lines.length && lw + 14 > w - 8) ic = null;
-  if (ic && !lines.length) icon(ic, x + Math.floor((w - 9) / 2), y + Math.floor((h - 9) / 2) + off, col);
-  else if (ic) { const total = 9 + 5 + lw, ix0 = x + Math.floor((w - total) / 2); icon(ic, ix0, y + Math.floor((h - 9) / 2) + off, col); tx = ix0 + 14 + lw / 2; }
+  if (ic && !lines.length) icon(ic, x + Math.floor((w - 9) / 2), y + Math.floor((h - 9) / 2) + off, icol);
+  else if (ic) { const total = 9 + 5 + lw, ix0 = x + Math.floor((w - total) / 2); icon(ic, ix0, y + Math.floor((h - 9) / 2) + off, icol); tx = ix0 + 14 + lw / 2; }
   const top = y + Math.round((h - th) / 2) + off - (pressed ? 0 : 1);
   lines.forEach((l, k) => text(l, tx, top + k * lh, col, 'center', null, true));
   return b;
@@ -9969,8 +10023,17 @@ function button(x, y, w, h, label, opts) {
 // ---------- drawing the world ----------
 function tileVar(x, y) { return [0, 0, 0, 0, 1, 0, 0, 3, 0, 0, 0, 2, 0][(x * 5 + y * 11 + (x * y) % 3) % 13]; }
 function isWallAt(c, j) { const it = c.items[j]; return !!(it && it.t === 'wall'); }
+// the bare floor never moves, so it is laid once and kept as one picture
+let FLOOR = null;
+function floorImg(terr, ch) {
+  const key = ch + ':' + terr.join(''); if (FLOOR && FLOOR.key === key) return FLOOR;
+  const T = SI.chapter[ch], f = FLOOR || mkCanvas(GRID_W * RES, GH * TS * RES), old = ctx; f.key = key;
+  ctx = f.getContext('2d'); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, f.width, f.height); ctx.imageSmoothingEnabled = false; ctx.scale(RES, RES);
+  try { for (let i = 0; i < GW * GH; i++) if (terr[i] !== T_LAVA) { put(T.floors[tileVar(ix(i), iy(i))], ix(i) * TS, iy(i) * TS); if (terr[i] === T_DOOR) put(T.door, ix(i) * TS, iy(i) * TS); } } finally { ctx = old; }
+  return (FLOOR = f);
+}
 function drawTerrain(c, terr, ch, t) {
-  const T = SI.chapter[ch];
+  put(floorImg(terr, ch), 0, HUD_H);
   for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
     const i = idx(x, y), px = x * TS, py = HUD_H + y * TS;
     const tt = terr[i];
@@ -9982,9 +10045,7 @@ function drawTerrain(c, terr, ch, t) {
       if (x < GW - 1 && terr[i + 1] !== T_LAVA) { rect(px + TS - 1, py, 1, TS, INK); rect(px + TS - 2, py + 1, 1, TS - 2, RED); }
       continue;
     }
-    put(T.floors[tileVar(x, y)], px, py);
     if (tt === T_DOOR) {
-      put(T.door, px, py);
       const fl = ((t * 7 + y) | 0) % 3;
       if (fl === 0) rect(px + 1, py + 2, 0.5, 1, GOLD); if (fl === 1) rect(px + 22.5, py + 2, 0.5, 1, GOLD);
     }
@@ -10240,6 +10301,7 @@ function drawUnit(u, t) {
 // Words and numbers over people's heads. They run on real time, so they can be read at 4x speed.
 const floatStep = (o, now) => o.big || now.some(q => q.big && q.t < 0.45) ? 14 : 9;
 function addFloat(f) {
+  if (!prefs().nums && /^\d+$/.test(f.text || '')) return;
   const num = /^\d+$/.test(f.text), now = UI.floats;
   const same = now.find(o => o.arena === !!f.arena && (f.type === 'combo' ? o.name === f.text && o.t < 0.6 : num && o.sum && o.col === f.col && o.t < 0.25 && Math.abs(o.x - f.x) < 0.35 && Math.abs(o.y - f.y) < 0.5));
   if (!num && f.type === 'text' && now.some(o => o.text === f.text && o.arena === !!f.arena && o.t < 0.3 && Math.hypot(o.x - f.x, o.y - f.y) < 0.6)) return;   // said once is enough
@@ -10322,6 +10384,7 @@ function drawFx(R, arena) {
   }
 }
 function shakeAt(t) {   // two pixels on heavy hits, dying away; the top bar stays still
+  if (!prefs().shake) return [0, 0];
   if (!(UI.shake > 0)) return [0, 0];
   const a = UI.shake > 0.08 ? 2 : 1; return [((t * 60 | 0) % 2) ? a : -a, ((t * 45 | 0) % 2) ? a : -a];
 }
@@ -10349,7 +10412,7 @@ function drawWorld(showRoute) {
     ks.filter(k => iy(k) < BOSS_ROW).forEach(k => drawItem(c.items[k], k, ch)); seat(); ks.filter(k => iy(k) >= BOSS_ROW).forEach(k => drawItem(c.items[k], k, ch));
   }
   if (inRaid) for (let i = 0; i < R.rt.length; i++) if (R.rt[i].fire > 0) put(trapImg('fire', loopAt(ART.clips.fire, t + i * 0.23)), ix(i) * TS, HUD_H + iy(i) * TS);
-  drawMemMarks(c);
+  drawMemMarks(c); drawFallen();
   if (showRoute) drawRoutes(getRoutes(), t);
   if (c.phase === 'build') {
     const sel = UI.menu != null ? UI.menu : null;
@@ -10390,6 +10453,7 @@ function drawWorld(showRoute) {
       }
       if (UI.iv === 'taunt') for (const h of R.units) if (h.k === 'h' && h.spawned && !h.dead && !h.gone && h.st !== 'throne') { const x = Math.round((h.x + h.ox) * TS), y = Math.round(HUD_H + (h.y + h.oy) * TS); frame(x - 12, y - 24, 24, 30, blink ? PLUM : MIST); }
     }
+    drawWatch();
     { const h = plotting(R); if (h) drawPlot(h, t); }
     if (UI.iv && !UI.paused && !R.fightOn) text(UI.iv === 'trigger' ? 'Pick a trap. Gold ones will hit.' : 'Pick a tile.', GRID_W / 2, HUD_H + 4, GOLD, 'center', INK);
     drawFx(R, false); drawFloats(false);
@@ -10430,6 +10494,7 @@ function darkenWorld(us, t) {
 }
 
 // ---------- HUD / strip ----------
+function drawPurse() { const r = GRID_W - 6, w = textW(String(G.gold)); socket(r - w - 18, 2, w + 22, 17); icon('coin', r - w - 13, 5, GOLD); text(String(G.gold), r, 6, GOLD, 'right'); }
 function drawHUD() {
   drawPlate('hud', 0, 0, W, HUD_H, barPlate(true));
   const c = G, ty = 6, rn = c.phase === 'report' && c.report ? c.report.night : c.night;   // the report is still about last night
@@ -10439,8 +10504,8 @@ function drawHUD() {
   const cn = rn >= NIGHTS.length ? 'Endless' : CHAPTERS[chapterOf(rn)].name;
   const goldR = GRID_W - 6, gw = textW(String(c.gold));
   if (c.phase === 'raid' && R) { drawDread(nx, R); drawJobHUD(nx + 13 + dreadMax(R) * 14 + 6, goldR - gw - 24); }
-  else if (nx + textW(cn) < goldR - gw - 22) { nx += text(cn, nx, ty, MIST) + 8; if (c.phase === 'build') drawOccHUD(nx, goldR - gw - 24); }
-  socket(goldR - gw - 18, 2, gw + 22, 17); icon('coin', goldR - gw - 13, 5, GOLD); text(String(c.gold), goldR, ty, GOLD, 'right');
+  else if (nx + textW(cn) < goldR - gw - 22) { nx += text(cn, nx, ty, MIST) + 8; if (c.phase === 'build') { nx = drawWalkHUD(nx, goldR - gw - 24); drawOccHUD(nx, goldR - gw - 24); } }
+  drawPurse();
   const hp = c.phase === 'raid' && R ? Math.max(0, R.bossHp) : c.bossHp;
   let x = GRID_W + 6;
   icon('heart', x, 5, RED); x += 13;
@@ -10464,7 +10529,8 @@ function stripLines() {
   if (UI.overlay === 'replay' && UI.rp) return replayLines();
   if (UI.overlay === 'plans') return planLines();
   if (UI.overlay === 'moves') return moveLines();
-  if (UI.info) return [[UI.info.l1, BONE], [UI.info.l2, UI.info.c2 || MIST]];
+  if (UI.info) return [[UI.info.l1, BONE], [UI.info.l2 || '', UI.info.c2 || MIST]];
+  if (G.phase === 'raid' && watched()) return watchLines(watched());
   const out = [];
   if (UI.hint) out.push(['> ' + UI.hint, GOLD]);
   const m = UI.msgs[UI.msgs.length - 1];
@@ -10483,9 +10549,10 @@ function stripLines() {
 function drawStrip() {
   const y0 = VIEW_H - STRIP_H;
   drawPlate('strip', 0, y0, W, STRIP_H, barPlate(false));
-  const ls = stripLines();
+  const ls = stripLines(), u = !UI.info && G.phase === 'raid' && !UI.overlay && watched(), it = UI.info && UI.info.item, pic = u || it, x = pic ? 32 : 6;
+  if (pic) { rect(4, y0 + 2, 22, 21, NIGHT); if (u && u.k === 'h') put(SI.face18[figOf(u)], 6, y0 + 4); else clipped(4, y0 + 2, 22, 21, () => itemPicSmall(it || u.type, 3, y0 + 1)); frame(4, y0 + 2, 22, 21, SLATE); }
   let y = y0 + 4;
-  for (const [s, col] of ls) { const wl = wrap(s, W - 12); text(wl[0] || '', 6, y, col); y += LH; if (wl[1] && ls.length === 1) { text(wl[1], 6, y, col); y += LH; } }
+  for (const [s, col] of ls) { const wl = wrap(s, W - 6 - x); text(wl[0] || '', x, y, col); y += LH; if (wl[1] && ls.length === 1) { text(wl[1], x, y, col); y += LH; } }
 }
 
 // ---------- panels ----------
@@ -10508,6 +10575,8 @@ function itemIcon(t, dim) {
   if (dim && SI.dim[t]) return SI.dim[t];
   return D.monster ? SI.shop[t] : SI[t];
 }
+const KIND_COL = { wall: BROWN, spikes: MIST, oil: ORANGE, vent: ORANGE, keg: ORANGE, lamp: ORANGE, pusher: MIST, pit: MIST, chest: MIST, web: MIST, water: BLUE, coil: BLUE, icebox: BLUE, spores: PLUM, slime: GREEN, skeleton: GREEN, bat: GREEN, spider: GREEN, ghost: GREEN };
+function priceTag(x, y, w, h, col) { rect(x + 2, y + h - 13, w - 4, 11, INK); rect(x + 2, y + h - 13, w - 4, 1, col); }   // its edge is coloured by kind
 function buildPanel() {
   if (UI.menu != null && G.items[UI.menu]) return itemMenu(UI.menu);
   if (UI.move != null && G.items[UI.move]) {
@@ -10519,42 +10588,60 @@ function buildPanel() {
   }
   const avail = unlockedItems(G.night, G);
   // everything on one page: roomy buttons while they fit, then five rows of slightly smaller ones
-  const book = G.night > 0, need = avail.length + (book ? 1 : 0), big = Math.floor((PW - 2) / BH), tight = big * 4 < need, named = need <= 10 && PW >= 180;   // the first weeks: few things, so there is room for their names
-  const cols = named ? 2 : tight ? Math.floor((PW - 2) / 30) : big, S = named ? Math.floor((PW - 2) / 2) : tight ? Math.min(40, Math.floor((PW - 2) / cols)) : BH, SH = named ? 28 : tight ? 30 : BH, rowsN = named || tight ? 5 : 4, NH = tight ? 33 : BH;
+  const book = G.night > 0, back = rebuyOffer(), rows1 = PW < 180 && avail.length + (back ? 1 : 0) + (book ? 1 : 0) <= 5, more = !rows1 && PW < 180 && avail.length + (back ? 1 : 0) + (book ? 1 : 0) > 5 * Math.floor((PW - 2) / 28) ? 1 : 0, xtra = (book ? 1 : 0) + (back ? 1 : 0) + more, need = avail.length + xtra, big = Math.floor((PW - 2) / BH), tight = big * 4 < need, named = rows1 || need <= 10 && PW >= 180;   // the first weeks: few things, so there is room for their names
+  const cols = rows1 ? 1 : named ? 2 : tight ? Math.floor((PW - 2) / 28) : big, S = rows1 ? PW - 2 : named ? Math.floor((PW - 2) / 2) : tight ? Math.min(40, Math.floor((PW - 2) / cols)) : BH, SH = named ? 28 : tight ? 30 : BH, rowsN = named || tight ? 5 : 4, NH = tight ? 33 : BH;
   const x0 = GRID_W + 2 + Math.floor((PW - 2 - cols * S) / 2), y0 = HUD_H, ox = named ? 4 : Math.floor((S - 24) / 2), oy = tight ? 1 : 2, py = tight ? 19 : 26;
-  const per = cols * rowsN - (book ? 1 : 0), pages = Math.ceil(avail.length / per);
+  const per = cols * rowsN - xtra, pages = Math.ceil(avail.length / per);
   if (UI.page >= pages) UI.page = 0;
   const list = avail.slice(UI.page * per, UI.page * per + per);
   list.forEach((t, k) => {
     const bx = x0 + (k % cols) * S, by = y0 + Math.floor(k / cols) * SH;
     const D = ITEMS[t], cost = itemCost(G, t), afford = cost <= G.gold;
     button(bx, by, S, SH, null, { sel: UI.sel === t, on: UI.sel === t, drag: t,
-      tap: () => { UI.sel = UI.sel === t ? null : t; UI.menu = null; if (UI.sel) showItemInfo(t); },
+      tap: () => { UI.sell = false; UI.sel = UI.sel === t ? null : t; UI.menu = null; if (UI.sel) showItemInfo(t); },
       long: () => showItemInfo(t) });
-    const ic = itemIcon(t, !afford);
-    if (t === 'wall') { put(ic, 0, 0, 24, 14, bx + ox, by + oy, 24, 14); { const f = SI.chapter[chapterOf(G.night)].face; put(afford ? f : greyed(f), 0, 0, 24, 9, bx + ox, by + oy + 14, 24, 9); } frame(bx + ox, by + oy, 24, 23, INK); }
-    else put(ic, bx + ox, by + oy);
-    if (named) { text(D.name, bx + 33, by + 4, afford ? BONE : DUSK); text(cost + 'G', bx + 33, by + 15, afford ? GOLD : DUSK); }
-    else text(cost, bx + S / 2, by + py, afford ? GOLD : DUSK, 'center', INK);
+    const down = heldAt(bx, by, S) ? 1 : 0, ic = itemIcon(t, !afford);
+    clipped(bx + 1, by + 1, S - 2, SH - 2, () => {
+    if (t === 'wall') { put(ic, 0, 0, 24, 14, bx + ox, by + oy + down, 24, 14); { const f = SI.chapter[chapterOf(G.night)].face; put(afford ? f : greyed(f), 0, 0, 24, 9, bx + ox, by + oy + 14 + down, 24, 9); } frame(bx + ox, by + oy + down, 24, 23, INK); }
+      else put(ic, bx + ox, by + oy + down - (tight && !named ? 1 : 0));
+    });
+    if (rows1) { text(D.name, bx + 33, by + Math.floor((SH - 9) / 2) + down, afford ? BONE : DUSK); text(cost, bx + S - 8, by + Math.floor((SH - 9) / 2) + down, afford ? GOLD : DUSK, 'right'); }
+    else if (named) { text(D.name, bx + 33, by + 4 + down, afford ? BONE : DUSK); text(cost + 'G', bx + 33, by + 15 + down, afford ? GOLD : DUSK); }
+    else { priceTag(bx, by, S, SH, afford ? KIND_COL[t] : NIGHT); text(cost, bx + S / 2, by + SH - 11, afford ? GOLD : DUSK, 'center'); }
     if (hasCounter(G, D.cat)) { rect(bx + S - 9, by + 3, 6, 6, INK); rect(bx + S - 8, by + 4, 4, 4, isFine(G, D.cat) ? GOLD : RED); }
     if (newItemTonight(G.night) === t && ((UI.t * 3 | 0) % 2)) { frame(bx + 1, by + 1, S - 2, SH - 2, GOLD); frame(bx + 2, by + 2, S - 4, SH - 4, GOLD); }
   });
+  const slot = n => rows1 ? [x0, y0 + (rowsN - 1 - n) * SH] : [x0 + (cols - 1 - n) * S, y0 + (rowsN - 1) * SH];   // the last cells hold the odd jobs
+  if (more) {
+    const [bx, by] = slot((book ? 1 : 0) + (back ? 1 : 0));
+    button(bx, by, S, SH, null, { col: GOLD, tap: () => { UI.page = (UI.page + 1) % pages; } }); BTN[BTN.length - 1].label = 'More'; const down = heldAt(bx, by, S) ? 1 : 0;
+    icon('next', bx + (S >> 1) - 4, by + 4 + down, GOLD); text(pages > 1 ? (UI.page + 1) + '/' + pages : '', bx + S / 2, by + SH - 12 + down, BONE, 'center');
+  }
   if (book) {
-    const bx = x0 + (cols - 1) * S, by = y0 + (rowsN - 1) * SH;
+    const [bx, by] = slot(0);
     button(bx, by, S, SH, null, { tap: openPlans, long: () => { UI.info = { l1: 'Plans: save this dungeon, or build a saved one.', l2: 'Last night\'s dungeon is kept for you.', t: 5 }; } }); BTN[BTN.length - 1].label = 'Plans';
     if (named) { icon('plan', bx + 11, by + 9, GOLD); text('Plans', bx + 33, by + 10, BONE); }
     else { icon('plan', bx + (S >> 1) - 5, by + (tight ? 4 : 7), GOLD); text('Plans', bx + S / 2, by + (tight ? 18 : 23), BONE, 'center'); }
   }
-  const cy2 = VIEW_H - STRIP_H - NH, cy1 = cy2 - NH, bw = Math.floor((PW - 2) / 2), bx0 = GRID_W + 2;
-  const m3 = pages > 1 ? Math.floor((PW - 2) / 3) : 0, lab = m3 && m3 < 44 ? () => null : s => s, ico = m3 >= 44 && m3 < 62 ? () => null : s => s;
-  if (m3) button(bx0, cy1, m3, NH, m3 >= 44 ? '+' + (avail.length - list.length) + ' more' : '+' + (avail.length - list.length), { col: GOLD, tap: () => { UI.page = (UI.page + 1) % pages; } });
-  button(bx0 + m3, cy1, m3 || bw, NH, lab('Book'), { icon: ico('book'), on: UI.overlay === 'book', tap: toggleBook });
-  button(bx0 + (m3 ? 2 * m3 : bw), cy1, PW - 2 - (m3 ? 2 * m3 : bw), NH, lab('Party'), { icon: ico('party'), on: UI.overlay === 'party', tap: () => { UI.overlay = UI.overlay === 'party' ? null : 'party'; } });
-  const c3 = Math.floor((PW - 2) / 3), wide = c3 >= 44;
-  button(bx0, cy2, c3, NH, wide ? 'Undo' : null, { icon: wide && c3 < 58 ? null : 'undo', tap: doUndo, disabled: !(G.undo && G.undo.length) });
-  button(bx0 + c3, cy2, c3, NH, wide ? 'Paint' : null, { icon: wide && c3 < 58 ? null : 'brush', on: UI.paint, col: UI.paint ? GOLD : BONE, tap: () => { UI.paint = !UI.paint; say(UI.paint ? (UI.sel ? 'Paint on. Swipe the floor to buy.' : 'Paint on. Pick an item, then swipe.') : 'Paint off.', MIST, 2.5); },
-    long: () => { UI.info = { l1: 'Paint: buy one on every tile you swipe across.', l2: 'One undo takes back the whole swipe.', t: 5 }; } });
-  button(bx0 + 2 * c3, cy2, PW - 2 - 2 * c3, NH, 'GO', { icon: 'play', col: GOLD, primary: true, tap: () => { setPhase('raid'); sfx('go'); } });
+  if (back) {
+    const [bx, by] = slot(book ? 1 : 0), can = back.changed;
+    button(bx, by, S, SH, null, { tap: rebuy, long: () => { UI.info = { l1: 'Call back everyone who fell last night.', l2: 'Same places, and their upgrades if there is gold.', t: 5 }; } }); BTN[BTN.length - 1].label = 'Rebuy';
+    if (named) { icon('skull', bx + 11, by + 9, can ? GREEN : DUSK); text('Rebuy ' + back.n, bx + 33, by + 4, can ? BONE : DUSK); text(can ? back.cost + 'G' : 'No gold', bx + 33, by + 15, can ? GOLD : DUSK); }
+    else { icon('skull', bx + (S >> 1) - (tight ? 10 : 11), by + (tight ? 5 : 8), can ? GREEN : DUSK); text('x' + back.n, bx + (S >> 1) + 1, by + (tight ? 6 : 9), can ? BONE : DUSK); priceTag(bx, by, S, SH, can ? GREEN : NIGHT); text(can ? back.cost : '-', bx + S / 2, by + SH - 11, can ? GOLD : DUSK, 'center'); }
+    if (can && ((UI.t * 2 | 0) % 2) && UI.sel == null) frame(bx + 1, by + 1, S - 2, SH - 2, GREEN);
+  }
+  const cy2 = VIEW_H - STRIP_H - NH, cy1 = cy2 - NH, bx0 = GRID_W + 2, w0 = PW - 2;
+  const T = [
+    ['Undo', 'undo', { tap: doUndo, disabled: !(G.undo && G.undo.length) }],
+    ['Redo', 'redo', { tap: doRedo, disabled: !(G.redo && G.redo.length) }],
+    ['Paint', 'brush', { on: UI.paint, icol: UI.paint ? GOLD : GREEN, tap: () => { UI.sell = false; UI.paint = !UI.paint; say(UI.paint ? (UI.sel ? 'Paint on. Swipe the floor to buy.' : 'Paint on. Pick an item, then swipe.') : 'Paint off.', MIST, 2.5); },
+      long: () => { UI.info = { l1: 'Paint: buy one on every tile you swipe across.', l2: 'One undo takes back the whole swipe.', t: 5 }; } }],
+    ['Sell', 'coin', { on: UI.sell, icol: UI.sell ? RED : GOLD, tap: () => { UI.sell = !UI.sell; UI.sel = null; UI.info = null; say(UI.sell ? 'Selling. Tap or swipe what should go.' : 'Selling off.', UI.sell ? ORANGE : MIST, 2.5); },
+      long: () => { UI.info = { l1: 'Sell: everything you tap or swipe across goes.', l2: 'One undo brings the whole swipe back.', t: 5 }; } }]];
+  const tw = Math.floor(w0 / 4), bw = Math.max(tw, 30); T.forEach(([l, ic, o], k) => toolButton(bx0 + k * tw, cy1, k === 3 ? w0 - 3 * tw : tw, NH, l, ic, o));
+  toolButton(bx0, cy2, bw, NH, 'Book', 'book', { on: UI.overlay === 'book', icol: ORANGE, tap: toggleBook });
+  toolButton(bx0 + bw, cy2, bw, NH, 'Party', 'party', { on: UI.overlay === 'party', icol: BLUE, tap: () => { UI.overlay = UI.overlay === 'party' ? null : 'party'; } });
+  button(bx0 + 2 * bw, cy2, w0 - 2 * bw, NH, 'GO', { icon: 'play', col: GOLD, primary: true, tap: () => { setPhase('raid'); sfx('go'); } });
 }
 function itemMenu(i) {
   const it = G.items[i], D = ITEMS[it.t];
@@ -10565,18 +10652,17 @@ function itemMenu(i) {
     button(x0, VIEW_H - STRIP_H - BH, w, BH, 'Back', { icon: 'back', tap: () => { UI.overlay = null; } });
     return;
   }
-  let y = HUD_H + 5;
-  const lines = wrap(it.lvl >= 3 ? itemName(it) : D.name, w - 10);
-  lines.slice(0, 2).forEach(l => { text(l, x0 + 5, y, it.lvl >= 3 ? GOLD : BONE); y += LH; });
-  text('Level ' + (it.lvl + 1) + (it.lvl === 2 ? ' ' + D.ch[it.ch].name : ''), x0 + 5, y, GOLD); y += LH + 2;
-  y = Math.max(y, HUD_H + 30);
-  const bh = BH;
-  if (it.lvl < topLvl(G, it.t)) {
-    button(x0, y, w, bh, ['Upgrade', upgradeCost(it, G) + 'G'], { icon: 'up', col: GOLD, tap: () => { UI.overlay = 'up'; UI.upSel = it.lvl === 1 ? null : 0; UI.info = null; } }); y += bh;
-  }
-  if (D.dir) { button(x0, y, w, bh, 'Rotate', { icon: 'rot', tap: () => { rotateItem(G, i); routesDirty(); sfx('turn'); } }); y += bh; }
-  { const mc = moveCost(it, G); button(x0, y, w, bh, ['Move', mc ? mc + 'G' : 'free'], { icon: 'move', disabled: mc > G.gold, tap: () => { UI.move = i; UI.menu = null; UI.info = null; say('Tap where it should go.', MIST); } }); y += bh; }
-  button(x0, y, w, bh, ['Sell', '+' + sellValue(it, G) + 'G'], { icon: 'coin', tap: () => { sellItem(G, i); UI.menu = null; routesDirty(); sfx('sell'); if (UI.hint && G.night <= 2) advanceHint(); } }); y += bh;
+  itemCard(i, x0, HUD_H, w);
+  let y = HUD_H + 68; const bh = 37, hw = Math.floor(w / 2), two = w >= 140;
+  if (it.lvl < topLvl(G, it.t)) button(x0, y, w, bh, two ? 'Upgrade  ' + upgradeCost(it, G) + 'G' : ['Upgrade', upgradeCost(it, G) + 'G'], { icon: 'up', col: GOLD, tap: () => { UI.overlay = 'up'; UI.upSel = it.lvl === 1 ? null : 0; UI.info = null; } });
+  else { rect(x0 + 1, y, w - 1, bh, INK); text('Fully upgraded', x0 + w / 2, y + 14, DUSK, 'center'); }
+  y += bh;
+  const mc = moveCost(it, G), more = itemCost(G, it.t);
+  button(x0, y, hw, bh, ['Move', mc ? mc + 'G' : 'free'], { icon: 'move', icol: BLUE, disabled: mc > G.gold, tap: () => { UI.move = i; UI.menu = null; UI.info = null; say('Tap where it should go.', MIST); } });
+  button(x0 + hw, y, w - hw, bh, ['Sell', '+' + sellValue(it, G) + 'G'], { icon: 'coin', icol: GOLD, tap: () => { sellItem(G, i); UI.menu = null; UI.info = null; routesDirty(); sfx('sell'); if (UI.hint && G.night <= 2) advanceHint(); } }); y += bh;
+  const rw = D.dir ? hw : 0;
+  if (rw) button(x0, y, rw, bh, 'Rotate', { icon: 'rot', icol: BLUE, tap: () => { rotateItem(G, i); routesDirty(); sfx('turn'); } });
+  button(x0 + rw, y, w - rw, bh, ['Buy more', more + 'G'], { icon: 'plus', icol: GREEN, disabled: more > G.gold || !unlockedItems(G.night, G).includes(it.t), tap: () => { UI.sel = it.t; UI.menu = null; UI.sell = false; showItemInfo(it.t); say('Tap where it should go.', MIST); } });
   button(x0, VIEW_H - STRIP_H - bh, w, bh, 'Back', { icon: 'back', tap: () => { UI.menu = null; UI.info = null; } });
 }
 function buyUpgrade(i) { const it = G.items[i]; doUpgrade(i, it.lvl === 1 ? UI.upSel : null); UI.overlay = null; }
@@ -10629,19 +10715,20 @@ function doUpgrade(i, k) {
 function raidPanel() {
   const x0 = GRID_W + 2, w = PW - 2, bw = Math.floor(w / 2), y0 = HUD_H;
   const one = w >= 138, sw = one ? Math.floor(w / 3) : bw;
-  button(x0, y0, one ? w : bw, BH, w < 100 ? null : UI.paused ? 'Play' : 'Pause', { icon: UI.paused ? 'play' : 'pause', on: UI.paused, tap: () => { UI.paused = !UI.paused; } });
-  if (!one) button(x0 + bw, y0, w - bw, BH, UI.speed + 'x', { icon: 'fast', col: GOLD, tap: () => { UI.speed = UI.speed === 4 ? 1 : UI.speed * 2; UI.paused = false; } });   // narrow phones: one button steps through the speeds
-  else
-  [1, 2, 4].forEach((s, k) => {
-    const bx = x0 + k * sw, by = y0 + BH, bww = k === 2 ? w - 2 * sw : sw;
-    const act = UI.speed === s && !UI.paused;
-    button(bx, by, bww, BH, s + 'x', { on: act, col: act ? GOLD : BONE, icon: 'fast', tap: () => { UI.speed = s; UI.paused = false; } });
-  });
-  let y = raidPanelIv(x0, y0 + (one ? 2 : 1) * BH, w) + 4;
+  if (one) {   // pause and the three speeds share a row
+    const q = Math.floor(w / 4);
+    button(x0, y0, q, BH, null, { icon: UI.paused ? 'play' : 'pause', icol: UI.paused ? GREEN : BONE, on: UI.paused, tap: () => { UI.paused = !UI.paused; } }); BTN[BTN.length - 1].label = UI.paused ? 'Play' : 'Pause';
+    [1, 2, 4].forEach((s, k) => { const act = UI.speed === s && !UI.paused; button(x0 + (k + 1) * q, y0, k === 2 ? w - 3 * q : q, BH, s + 'x', { on: act, col: act ? GOLD : BONE, tap: () => setSpeed(s) }); });
+  } else {
+    button(x0, y0, bw, BH, w < 100 ? null : UI.paused ? 'Play' : 'Pause', { icon: UI.paused ? 'play' : 'pause', on: UI.paused, tap: () => { UI.paused = !UI.paused; } });
+    button(x0 + bw, y0, w - bw, BH, UI.speed + 'x', { icon: 'fast', col: GOLD, tap: () => setSpeed(UI.speed === 4 ? 1 : UI.speed * 2) });   // narrow phones: one button steps through the speeds
+  }
+  let y = raidPanelIv(x0, y0 + BH, w) + 4;
   const room = VIEW_H - STRIP_H - y;
   if (UI.paused) {
-    if (room >= 2 * BH) { soundButton(x0, y, w, BH); leaveButton(x0, y + BH, w, BH); }
-    else { const hw = Math.floor(w / 2), yy = VIEW_H - STRIP_H - BH; button(x0, yy, hw, BH, null, { icon: SND.muted ? 'mute' : 'sound', tap: toggleMute }); leaveButton(x0 + hw, yy, w - hw, BH); }
+    const hw = Math.floor(w / 2), yy = VIEW_H - STRIP_H - BH;
+    const rh = Math.min(BH, room - BH + 2); if (canRethink() && rh >= 26) rethinkButton(x0, yy - rh, w, rh);
+    if (w >= 140) { soundButton(x0, yy, hw, BH); leaveButton(x0 + hw, yy, w - hw, BH); } else { button(x0, yy, hw, BH, null, { icon: SND.muted ? 'mute' : 'sound', tap: toggleMute }); leaveButton(x0 + hw, yy, w - hw, BH); }
     return;
   }
   // everyone who came tonight: face, name and health, in two columns when one is too short
@@ -10652,6 +10739,7 @@ function raidPanel() {
     up.slice(0, shown).forEach((h, k) => {
       const x = x0 + 2 + (k % cc) * 20, yy = y + Math.floor(k / cc) * 21, r = clamp(h.hp / h.maxHp, 0, 1);
       put(SI.face18[figOf(h)], x, yy - 1.5); if (h.champ || h.nem) frame(x, yy - 1, 18, 17, h.nem ? RED : GOLD); else if (h.st === 'throne') frame(x, yy - 1, 18, 17, ORANGE);
+      if (h.spawned && h.st !== 'throne') BTN.push({ x: x - 1, y: yy - 2, w: 20, h: 21, label: h.name, tap: () => watch(h) }); if (UI.watch === h.id) frame(x - 1, yy - 2, 20, 21, BONE);
       rect(x, yy + 16, 18, 4, INK); rect(x + 1, yy + 17, 16, 2, WINE); rect(x + 1, yy + 17, Math.ceil(16 * r), 2, r > 0.5 ? GREEN : r > 0.25 ? GOLD : RED);
     });
     if (shown < up.length) text('+' + (up.length - shown), x0 + 3 + (shown % cc) * 20, y + Math.floor(shown / cc) * 21 + 5, GOLD);
@@ -10661,6 +10749,8 @@ function raidPanel() {
   all.slice(0, rows * cols).forEach((h, k) => {
     const out = h.dead || h.gone, x = x0 + (k % cols) * cw, yy = y + Math.floor(k / cols) * rowH, tx = x + (tiny ? 4 : 24), bwid = x + cw - 4 - tx;
     const col = h.dead ? RED : h.gone ? DUSK : h.st === 'throne' ? ORANGE : BONE, r = h.dead ? 0 : clamp(h.hp / h.maxHp, 0, 1);
+    if (!out && h.spawned && h.st !== 'throne') BTN.push({ x, y: yy - 2, w: cw, h: rowH, label: h.name, tap: () => watch(h) });
+    if (UI.watch === h.id && !out) rect(x + 1, yy - 2, cw - 1, rowH - 1, NIGHT);
     if (!tiny) { rect(x + 3, yy - 1, 19, 19, NIGHT); if (h.dead) icon('skull', x + 8, yy + 4, RED); else put(SI.face18[figOf(h)], x + 3.5, yy - 0.5); frame(x + 3, yy - 1, 19, 19, h.nem ? RED : h.champ ? GOLD : SLATE); }
     const nm = h.name.split(' ').pop(); let n = nm.length; while (n > 2 && textW(nm.slice(0, n)) > bwid) n--;
     if (!tiny || h.dead) text(nm.slice(0, n), tx, yy + (tiny ? 0 : 1), col);
@@ -10686,13 +10776,14 @@ const IV = [
   { id: 'wake', label: 'Wake', icon: 'zed', help: 'Fallen monsters get up at half health.', now: 1 },
   { id: 'stomp', label: 'Stomp', icon: 'boot', help: 'Every hero stumbles for 1s. Chandeliers fall.', now: 1 },
 ];
+const IV_COL = { trigger: ORANGE, taunt: RED, dark: BLUE, wake: GREEN, stomp: GOLD };
 function raidPanelIv(x0, y, w) {
   const busy = plotting(R), pull = !busy && UI.iv == null && R.dread >= 1 && !R.fightOn && Object.keys(R.c.items).some(k => leverReady(R, +k)), on2 = ((UI.t * 5) | 0) % 2;
   const one = w >= 138, can = !R.over && !R.fightOn && R.dread >= 1;
   const L = IV.filter(v => powerOpen(R.c, v.id)), per = one ? 3 : 2, rows = Math.ceil(L.length / per);
   L.forEach((v, k) => {
     const row = Math.floor(k / per), n = Math.min(per, L.length - row * per), sw = Math.floor(w / n), q = k % per, bx = x0 + q * sw, by = y + row * BH, bw = q === n - 1 ? w - q * sw : sw;
-    button(bx, by, bw, BH, v.label, { icon: v.icon, col: UI.iv === v.id ? GOLD : BONE, on: UI.iv === v.id, disabled: !can,
+    button(bx, by, bw, BH, v.label, { icon: v.icon, icol: UI.iv === v.id ? GOLD : IV_COL[v.id] != null ? IV_COL[v.id] : PLUM, col: UI.iv === v.id ? GOLD : BONE, on: UI.iv === v.id, disabled: !can,
       tap: () => {
         if (!can) { say(R.dread < 1 ? 'No Dread left. One returns every ' + Math.round(dreadEvery(R)) + 's.' : 'Not now.', MIST); return; }
         if (v.now) { useIv(v.id, -1); return; }
@@ -10708,7 +10799,7 @@ function fightPanel() {
   const x0 = GRID_W + 2, w = PW - 2, F = R.fight;
   button(x0, HUD_H, w, BH, UI.paused ? 'Play' : 'Pause', { icon: UI.paused ? 'play' : 'pause', on: UI.paused, tap: () => { UI.paused = !UI.paused; } });
   const top = HUD_H + BH + 1, bh = Math.floor((VIEW_H - STRIP_H - top) / R.moves.length);
-  if (UI.paused) { soundButton(x0, top, w, BH); leaveButton(x0, top + BH + 1, w, BH); return; }
+  if (UI.paused) { soundButton(x0, top, w, BH); if (canRethink()) rethinkButton(x0, top + BH + 1, w, BH); leaveButton(x0, VIEW_H - STRIP_H - BH, w, BH); return; }
   R.moves.forEach((k, n) => moveButton(k, x0, top + n * bh, w, bh - 1));
 }
 // The fight clips: the wind-up is stretched to match the sim, the follow-through plays on afterwards.
@@ -10852,9 +10943,9 @@ function scoutPanel() {
     if (!G.special) button(x0, y1 + BH * 2, w, BH, 'Story', { icon: 'book', on: UI.overlay === 'story', tap: () => { UI.overlay = UI.overlay === 'story' ? 'boss' : 'story'; UI.piece = null; sfx('page'); } });
     button(x0, VIEW_H - STRIP_H - BH, w, BH, 'Back', { icon: 'back', tap: () => { UI.overlay = UI.overlay === 'boss' ? null : 'boss'; } });
   } else {
-    button(x0, y1, w, BH, UI.mapPeek ? 'List' : 'Map', { icon: UI.mapPeek ? 'party' : 'map', on: UI.mapPeek, tap: () => { UI.mapPeek = !UI.mapPeek; } });
-    button(x0, y1 + BH, w, BH, 'Book', { icon: 'book', on: UI.overlay === 'book', tap: toggleBook });
-    button(x0, y1 + BH * 2, w, BH, 'Boss', { icon: 'skull', col: fresh || giftsLeft() && !G.special ? GOLD : BONE, tap: () => { UI.overlay = 'boss'; } });
+    button(x0, y1, w, BH, UI.mapPeek ? 'List' : 'Map', { icon: UI.mapPeek ? 'party' : 'map', icol: UI.mapPeek ? BLUE : GREEN, on: UI.mapPeek, tap: () => { UI.mapPeek = !UI.mapPeek; } });
+    button(x0, y1 + BH, w, BH, 'Book', { icon: 'book', icol: ORANGE, on: UI.overlay === 'book', tap: toggleBook });
+    button(x0, y1 + BH * 2, w, BH, 'Boss', { icon: 'skull', icol: RED, col: fresh || giftsLeft() && !G.special ? GOLD : BONE, tap: () => { UI.overlay = 'boss'; } });
   }
   if (!inBoss) button(x0, VIEW_H - STRIP_H - BH, w, BH, 'Menu', { icon: 'menu', tap: () => { UI.overlay = 'menu'; } });
 }
@@ -10871,11 +10962,12 @@ function reportPanel() {
   } else {
     button(x0, HUD_H, w, 44, 'Next', { icon: 'play', col: GOLD, primary: true, tap: () => { nextMorning(G); R = null; setPhase('scout'); say('Night ' + (G.night + 1) + '. ' + (G.night % 6 === 0 && G.night < NIGHTS.length ? CHAPTERS[chapterOf(G.night)].intro : 'They are coming back.'), BONE, 4); } });
   }
-  const yb = rep && rep.result === 'lost' ? 88 : 44;
-  const lost = rep && rep.result === 'lost', tape = !!(rep && rep.tape && rep.tape.h.length);
-  if (tape) button(x0, HUD_H + yb, w, BH, 'Replay', { icon: 'play', col: GOLD, tap: openReplay });
-  if (!tape || !lost) button(x0, HUD_H + yb + (tape ? BH : 0), w, BH, UI.mapPeek ? 'Report' : 'Map', { icon: 'map', on: UI.mapPeek, tap: () => { UI.mapPeek = !UI.mapPeek; } });
-  button(x0, HUD_H + yb + BH * (tape && !lost ? 2 : 1), w, BH, 'Book', { icon: 'book', on: UI.overlay === 'book', tap: toggleBook });
+  const lost = rep && rep.result === 'lost', tape = !!(rep && rep.tape && rep.tape.h.length), did = !!(rep && rep.did && rep.did.length), hw = Math.floor(w / 2);
+  let y = HUD_H + (lost ? 88 : 44); const bh = lost ? 30 : BH;
+  if (did) { button(x0, y, w, bh, UI.overlay === 'did' ? 'Report' : 'Who did the work', { icon: UI.overlay === 'did' ? 'back' : 'claw', icol: UI.overlay === 'did' ? BONE : ORANGE, on: UI.overlay === 'did', tap: () => { UI.overlay = UI.overlay === 'did' ? null : 'did'; UI.mapPeek = false; sfx('page'); } }); y += bh; }
+  if (tape) { button(x0, y, w, bh, 'Replay', { icon: 'play', col: GOLD, tap: openReplay }); y += bh; }
+  button(x0, y, hw, bh, UI.mapPeek ? 'Report' : 'Map', { icon: UI.mapPeek ? 'back' : 'map', icol: UI.mapPeek ? BONE : GREEN, on: UI.mapPeek, tap: () => { UI.mapPeek = !UI.mapPeek; UI.overlay = null; } });
+  button(x0 + hw, y, w - hw, bh, 'Book', { icon: 'book', icol: ORANGE, on: UI.overlay === 'book', tap: toggleBook });
   button(x0, VIEW_H - STRIP_H - BH, w, BH, 'Menu', { icon: 'menu', tap: () => { UI.overlay = 'menu'; } });
 }
 // ---------- perks: the level-up choice and the boss sheet ----------
@@ -10983,10 +11075,11 @@ function drawMenu() {
   bigText('MENU', x + bw / 2, y + 10, GOLD, 'center', WINE);
   text(G.special ? 'Tonight\'s special, ' + G.special.day + '.' : !STORE.ok ? 'Saving is off on this device.' : houseLine(G) || 'Slot ' + (G.slot + 1) + '. Saved after every phase.', x + bw / 2, y + 30, STORE.ok ? MIST : RED, 'center');
   button(x + 14, y + 46, bw - 28, BH, 'Back to the game', { icon: 'play', col: GOLD, primary: true, tap: () => { UI.overlay = null; } });
-  soundButton(x + 14, y + 46 + 2 * (BH + 4), (bw - 32) / 2, BH);
-  button(x + 18 + (bw - 32) / 2, y + 46 + 2 * (BH + 4), (bw - 32) / 2, BH, MUS.on ? 'Music on' : 'Music off', { icon: 'note', col: MUS.on && !SND.muted ? BONE : DUSK, tap: toggleMusic });
-  button(x + 14, y + 46 + BH + 4, (bw - 32) / 2, BH, 'Export', { icon: 'book', disabled: !!G.special, tap: () => { if (G.special) return; saveNow(); UI.overlay = null; showExport(G.slot); } });
-  button(x + 18 + (bw - 32) / 2, y + 46 + BH + 4, (bw - 32) / 2, BH, 'Title', { icon: 'back', tap: goTitle });
+  const hw = (bw - 32) / 2, x2 = x + 18 + hw, y1 = y + 46 + BH + 4, y2 = y1 + BH + 4;
+  button(x + 14, y1, hw, BH, 'Settings', { icon: 'gear', icol: BLUE, tap: () => { UI.overlay = 'set'; } });
+  soundButton(x2, y1, hw, BH);
+  button(x + 14, y2, hw, BH, 'Export', { icon: 'book', icol: ORANGE, disabled: !!G.special, tap: () => { if (G.special) return; saveNow(); UI.overlay = null; showExport(G.slot); } });
+  button(x2, y2, hw, BH, 'Title', { icon: 'back', tap: goTitle });
 }
 
 // ---------- overlays ----------
@@ -10997,17 +11090,20 @@ function box(title, big) {
   return y + 29;
 }
 // a big endless party: up to four columns of faces, tap one for the details
+function hpAtk(x, y, hp, atk) {   // health and attack as pictures; returns the width used
+  const x0 = x; icon('heart', x, y - 1, RED); x += 12; x += text(hp, x, y, BONE) + 7; icon('claw', x, y - 1, ORANGE); x += 12; x += text(Math.round(atk), x, y, BONE) + 5; return x - x0;
+}
 function drawCrowd(party, X, y0, room) {
-  const cols = clamp(Math.ceil(party.length / 6), 2, 4), cw = Math.floor((GRID_W - 24) / cols), rh = Math.min(26, Math.floor(room / Math.ceil(party.length / cols)));
+  const cols = clamp(Math.ceil(party.length / 6), 2, 4), cw = Math.floor((GRID_W - 24) / cols), rh = Math.min(26, Math.floor((room + 6) / Math.ceil(party.length / cols)));
   party.forEach((h, k) => {
     const x = X + (k % cols) * cw, y = y0 + Math.floor(k / cols) * rh, st = heroStats(h), hp = arriveHp(G, st.hp), C = h.champ, N = h.nem;
     rect(x, y, 22, rh - 2, NIGHT); put(SI.face18[figOf(h)], x + 2, y + Math.max(0, Math.round((rh - 20) / 2)));
     if (C || N) frame(x, y, 22, rh - 2, N ? RED : GOLD);
     let n = h.name; while (n.length > 2 && textW(n) > cw - 28) n = n.slice(0, -1);
-    text(n, x + 26, y, N ? RED : C ? GOLD : h.trait === 'greedy' ? GOLD : h.trait === 'cowardly' ? BLUE : h.trait === 'reckless' ? ORANGE : BONE);
+    text(n, x + 26, y - (rh < 24 ? 1 : 0), N ? RED : C ? GOLD : h.trait === 'greedy' ? GOLD : h.trait === 'cowardly' ? BLUE : h.trait === 'reckless' ? ORANGE : BONE);
     if (cols === 2 && x + 26 + textW(n) + 8 + textW(HEROES[h.cls].name) < x + cw - 4) text(HEROES[h.cls].name, x + 34 + textW(n), y, MIST);
-    { const base = hp + ' HP  ' + Math.round(st.atk) + ' ATK', full = base + '  ' + (N ? 'Sworn enemy' : TRAITS[h.trait] ? TRAITS[h.trait].name : ''), sm = cols === 2 ? (textW(full) < cw - 28 ? full : base) : hp + ' HP ' + Math.round(st.atk); text(sm, x + 26, y + clamp(rh - LH - 1, LH - 1, LH + 2), MIST); }
-    BTN.push({ x, y, w: cw, h: rh, label: 'Hero ' + h.name, tap: () => { UI.info = { l1: h.name + ', ' + HEROES[h.cls].name.toLowerCase() + ' level ' + h.lvl + '. ' + hp + ' health, ' + Math.round(st.atk) + ' attack.', l2: N ? 'Sworn enemy. ' + (h.tricks.concat(h.wears).length ? enemyNote(h, W - 90).replace(/^.*ATK  /, '') + '.' : 'Gets away, and learns.') : C ? CHAMPIONS[C].desc : (HEROES[h.cls].note ? HEROES[h.cls].note + ' ' : '') + TRAITS[h.trait].name + '. ' + TRAITS[h.trait].desc, t: 6 }; sfx('tap'); } });
+    { const base = hp + ' HP  ' + Math.round(st.atk) + ' ATK', full = base + '  ' + (N ? 'Sworn enemy' : TRAITS[h.trait] ? TRAITS[h.trait].name : ''), yy = y + clamp(rh - LH - 1, LH - 1, LH + 2), used = hpAtk(x + 26, yy, hp, st.atk), tail = full.slice(base.length + 2); if (used + 4 + textW(tail) < cw - 28) text(tail, x + 30 + used, yy, MIST); }
+    BTN.push({ x, y, w: cw, h: rh, label: 'Hero ' + h.name, tap: () => { UI.info = { l1: h.name + ', ' + HEROES[h.cls].name.toLowerCase() + ' level ' + h.lvl + '. ' + hp + ' HP, ' + Math.round(st.atk) + ' attack.', l2: N ? 'Sworn enemy. ' + (h.tricks.concat(h.wears).length ? enemyNote(h, W - 90).replace(/^.*ATK  /, '') + '.' : 'Gets away, and learns.') : C ? CHAMPIONS[C].desc : (HEROES[h.cls].note ? HEROES[h.cls].note + ' ' : '') + TRAITS[h.trait].name + '. ' + TRAITS[h.trait].desc, t: 6 }; sfx('tap'); } });
   });
 }
 function drawPartyBox(title) {
@@ -11034,7 +11130,8 @@ function drawPartyBox(title) {
     x += text(HEROES[h.cls].name + ' lv' + h.lvl, x, y, MIST) + 7;
     if (h.nem) text(h.last ? 'Sworn enemy, for the last time' : 'Sworn enemy', x, y, ORANGE); else text(TRAITS[h.trait].name, x, y, h.trait === 'greedy' ? GOLD : h.trait === 'cowardly' ? BLUE : h.trait === 'reckless' ? ORANGE : BONE);
     const second = h.nem ? enemyNote(h, GRID_W - X - 42) : h.rival ? rivalNote(h) : h.champ ? CHAMPIONS[h.champ].desc : h.remark ? '"' + h.remark + '"' : st.hp + ' HP  ' + Math.round(st.atk) + ' ATK  ' + TRAITS[h.trait].desc;
-    text(second, X + 30, y + LH, h.remark || h.nem ? BONE : MIST);
+    if (h.nem || h.rival || h.champ || h.remark) text(second, X + 30, y + LH, h.remark || h.nem ? BONE : MIST);
+    else text(TRAITS[h.trait].desc, X + 30 + hpAtk(X + 30, y + LH, st.hp, st.atk) + 4, y + LH, MIST);
     y += rowH;
   }
   y = Math.max(y, HUD_H + GH * TS - 31);
@@ -11068,14 +11165,14 @@ function drawReport() {
     if (rep.job) L(rep.job.done ? 'Side job done. A star, and ' + rep.job.gold + 'G.' + (rep.job.home ? ' New at home: ' + COMFORTS[rep.job.home].name.replace('The', 'the') + '.' : '') : 'Side job missed: ' + rep.job.text, rep.job.done ? GOLD : DUSK, 'star');
     if (rep.wages) L('Fallen monsters: ' + rep.wages + 'G of their price back.', GOLD, 'coin');
     if (rep.refund && !rep.final) L((rep.night + 1 > NIGHTS.length ? 'Six more done.' : 'Chapter done.') + ' Everything refunded: ' + rep.refund + 'G.', GOLD, 'coin');
-    L('Boss HP restored to ' + G.bossHp + '.', GREEN, 'heart');
+    L('You are back to ' + G.bossHp + ' HP.', GREEN, 'heart');
     if (rep.xp != null) L('+' + rep.xp + ' XP.' + (rep.levels && rep.levels.length ? ' Level ' + rep.levels[rep.levels.length - 1] + '! Pick a perk.' : G.lvl < BAL.maxLvl ? ' ' + G.xp + '/' + xpNeed(G.lvl) + ' to level ' + (G.lvl + 1) + '.' : ''), rep.levels && rep.levels.length ? GOLD : BONE, 'up');
     if (rep.rival) L(CHAMPIONS[rep.rival].name + ' gives up for good. +' + rep.rivalGold + 'G, +' + RIVAL.xp + ' XP.', GOLD, 'coin');
     if (rep.foe) L(foeLine(rep.foe), rep.foe.done ? GOLD : ORANGE, rep.foe.done ? 'crown' : 'party');
     for (const k of rep.trophies || []) L('For the shelf: ' + TROPHIES[k].name + '. ' + TROPHIES[k].line, GOLD, 'crown');
     sec();
     if (rep.better) L('Upgrade: ' + rep.better.old.toLowerCase() + ' became ' + rep.better.name.toLowerCase() + '. ' + rep.better.desc + (rep.better.sold ? ' Sold the ' + rep.better.sold.toLowerCase() + '.' : ''), ORANGE, 'party');
-    if (rep.lesson) L('Lesson: they bought ' + rep.lesson.name.toLowerCase() + '. ' + rep.lesson.desc + (rep.lesson.dropped ? ' Forgot ' + rep.lesson.dropped.toLowerCase() + '.' : ''), RED, 'party');
+    if (rep.lesson) L('They now bring: ' + rep.lesson.name.toLowerCase() + '. ' + rep.lesson.desc + (rep.lesson.dropped ? ' Forgot ' + rep.lesson.dropped.toLowerCase() + '.' : ''), RED, 'party');
     else L('Lesson: nothing new. They are confused.', MIST, 'party');
     if (rep.memNew) L('They will remember ' + rep.memNew + (rep.memNew === 1 ? ' tile' : ' tiles') + '.', MIST, 'map');
   } else {
@@ -11096,6 +11193,7 @@ function drawReportPic(won) {   // how the evening ended, in the corner
   put(unitImg(cl[0], 'idle', 0, 0, ''), x - 56, y - 36 - hop(0));
 }
 function drawConfirm(q, yes, go, stay) {
+  BTN.push({ x: 0, y: 0, w: W, h: VIEW_H, label: 'Outside', tap: () => {} });   // nothing behind the question can be pressed
   put(SI.dither, 0, HUD_H, W, VIEW_H - STRIP_H - HUD_H, 0, HUD_H, W, VIEW_H - STRIP_H - HUD_H);
   const bw = 288, bh = 84, x = Math.floor(GRID_W / 2) - bw / 2, y = 90;
   drawPlate('frame', x, y, bw, bh, framePlate);
@@ -11119,6 +11217,16 @@ function logo() {
   return LOGO = c;
 }
 function drawActor(n, clip, x, y, flip, off, white) { const u = ART.units[n][clip]; unitShadow(x - 12, y - 24, 20); put(unitImg(n, clip, loopAt(u, UI.t + (off || 0)), flip, ''), x - 18, y - 36); }
+function slotCard(k, x, y, w, h, last) {   // the card goes on with that house; the corner opens its menu
+  const i = slotInfo(k), open = () => { UI.slotMenu = { k }; };
+  if (!i || i.broken) { button(x, y, w, h, ['Slot ' + (k + 1), i ? 'Damaged' : 'Empty'], { icon: 'up', col: MIST, tap: open }); return; }
+  const mw = 30, cw = w - mw, ch = i.endless ? 'Endless' : CHAPTERS[chapterOf(i.night)].name.replace('The ', '');
+  button(x, y, cw, h, null, { primary: last, tap: () => openSlot(k) }); BTN[BTN.length - 1].label = 'Slot ' + (k + 1) + ' Continue';
+  const off = heldAt(x, y, cw) ? 1 : 0, tx = x + 10; icon('play', tx - 1, y + 8 + off, last ? GOLD : BONE);
+  text('Night ' + (i.night + 1), tx + 14, y + 9 + off, last ? GOLD : BONE, null, null, true);
+  text(ch, tx, y + 22 + off, MIST); if (textW(ch) + textW('Lv' + i.lvl) + 24 < cw) text('Lv' + i.lvl, x + cw - 9, y + 22 + off, GOLD, 'right'); const bw = cw - 20, f = i.endless ? bw : Math.round(bw * i.night / NIGHTS.length); rect(tx, y + 36 + off, bw, 4, INK); rect(tx, y + 37 + off, bw, 2, NIGHT); rect(tx, y + 37 + off, f, 2, i.endless ? PLUM : ORANGE);
+  button(x + cw, y, mw, h, null, { icon: 'menu', icol: MIST, tap: open }); BTN[BTN.length - 1].label = 'Slot ' + (k + 1);
+}
 function drawTitle() {
   const cx = Math.floor(W / 2), t = UI.t, bx = Math.round(W * 0.66), floorY = 172;
   rect(0, 0, W, VIEW_H, INK);
@@ -11140,18 +11248,14 @@ function drawTitle() {
   const sw = Math.min(150, Math.floor((W - 16) / 4) - 5), gap = 6, x0 = cx - Math.floor((4 * sw + 3 * gap) / 2), y0 = 192;
   rect(0, y0 - 6, W, VIEW_H - y0 + 6, INK); rect(0, y0 - 6, W, 1, SLATE);
   const last = lastSlot();
-  if (!UI.slotMenu) for (let k = 0; k < 3; k++) {
-    const i = slotInfo(k), x = x0 + k * (sw + gap);
-    const l2 = !i ? 'Empty' : i.broken ? 'Damaged' : (i.endless ? 'Endless n' + (i.night + 1) : 'Night ' + (i.night + 1)) + '  Lv' + i.lvl;
-    button(x, y0, sw, 42, ['Slot ' + (k + 1), l2], { icon: i ? 'play' : 'up', col: i ? (k === last ? GOLD : BONE) : MIST, primary: !!i && k === last,
-      tap: () => { UI.slotMenu = { k }; } });
-  }
+  if (!UI.slotMenu) for (let k = 0; k < 3; k++) slotCard(k, x0 + k * (sw + gap), y0, sw, 48, k === last);
   if (!UI.slotMenu) specialButton(x0 + 3 * (sw + gap), y0, sw);
   if (UI.updateReady) text('New version ready. Swipe the app away, then reopen it.', cx, 245, GOLD, 'center');
   else text(STORE.ok ? 'Heroes remember. So does he.' : 'Saving is off on this device. The game still works.', cx, 245, STORE.ok ? DUSK : RED, 'center');
   text('v' + GAME_V, W - 8, 245, DUSK, 'right');
   const mb = { x: W - 48, y: 0, w: 48, h: 36, tap: toggleMute, label: 'Speaker' }; BTN.push(mb); rect(W - 25, 6, 19, 17, INK); frame(W - 25, 6, 19, 17, SLATE); icon(SND.muted ? 'mute' : 'sound', W - 20, 10, SND.muted ? RED : BONE);
-  if (UI.slotMenu) { if (UI.slotMenu.who) drawTenants(); else if (UI.slotMenu.rules) drawRules(); else if (UI.slotMenu.special) drawSpecialMenu(); else drawSlotMenu(); }
+  if (!UI.slotMenu) { BTN.push({ x: W - 84, y: 0, w: 36, h: 36, tap: () => { UI.slotMenu = { set: true }; }, label: 'Settings' }); rect(W - 50, 6, 19, 17, INK); frame(W - 50, 6, 19, 17, SLATE); icon('gear', W - 45, 10, BONE); }
+  if (UI.slotMenu) { if (UI.slotMenu.set) { drawSettings(() => { UI.slotMenu = null; }); return; } if (UI.slotMenu.who) drawTenants(); else if (UI.slotMenu.rules) drawRules(); else if (UI.slotMenu.special) drawSpecialMenu(); else drawSlotMenu(); }
 }
 function drawSlotMenu() {
   const m = UI.slotMenu, k = m.k, info = slotInfo(k);
@@ -11194,9 +11298,13 @@ function drawRotate() {
   bigText('ROTATE YOUR PHONE', W / 2, 192, GOLD, 'center');
   text('The dungeon is wider than it is tall.', W / 2, 214, MIST, 'center');
 }
+function clearRow() {   // a height for tonight's banner that hides no door
+  const D = entranceTiles(chapterOf(G.night), mixOf(G)).map(e => iy(e) * TS);
+  return [92, 34, 150, 178].find(y => D.every(d => d + TS + 4 < y || d - 14 > y + 32)) || 178;
+}
 function drawBanner() {
   const b = UI.banner; if (!b || b.t <= 0) return;
-  const H = b.slim ? 32 : 46, low = UI.outro && UI.outro.arena && UI.outro.y > 5.5, y = HUD_H + (low ? 34 : 150), k = Math.min(1, (b.max - b.t) / 0.15, b.t / 0.15), h = Math.max(2, Math.round(H * k));   // slim: something is already going on
+  const H = b.slim ? 32 : 46, y = HUD_H + (b.y != null ? b.y : 150), k = Math.min(1, (b.max - b.t) / 0.15, b.t / 0.15), h = Math.max(2, Math.round(H * k));   // slim: something is already going on
   const yy = y + Math.round((H - h) / 2);
   rect(0, yy, GRID_W, h, INK); rect(0, yy, GRID_W, 1, SLATE); rect(0, yy + h - 1, GRID_W, 1, SLATE);
   if (k >= 1) { bigText(b.big, GRID_W / 2, y + (b.slim ? 4 : 9), b.col, 'center', WINE); text(b.small, GRID_W / 2, y + (b.slim ? 20 : 30), MIST, 'center'); }
@@ -11291,11 +11399,12 @@ function noteFx(f) {
   } else if (f.type === 'bolt') sfx(f.col === BLUE ? 'zap' : f.col === ORANGE ? 'magic' : 'arrow', x);
   else if (FX_SFX[f.type]) sfx(FX_SFX[f.type], x);
   if (f.type === 'text' || f.type === 'combo') addFloat(f);
+  if (f.type === 'bossHit') buzz(1);
   if (f.type === 'bossHit' && UI.t - (UI.stopT || 0) > 0.4) { UI.stopT = UI.t; UI.hitstop = 0.05; }
   if (f.type === 'shake') UI.shake = 0.18;
-  if (f.type === 'stop') UI.hitstop = 0.08;
+  if (f.type === 'stop') UI.hitstop = Math.max(UI.hitstop, f.s || 0.08);
   if (f.type === 'burst' && f.col === RED && UI.stains.length < 90) { const rr = RNG(f.seed || 1); UI.stains.push({ x: f.x + (rr() - 0.5) * 0.5, y: f.y + 0.25 + rr() * 0.2, n: 1 + ((rr() * 3) | 0), arena: !!f.arena, s: f.seed || 1 }); }
-  if (f.type === 'fightStart') startWipe(() => { UI.view = 'arena'; UI.banner = { slim: true, t: 1.6, max: 1.6, big: 'YOU GET UP', small: 'Drag to move. ' + R.moves.map(k => moveOf(G, k).name).join(', ').replace(/, ([^,]*)$/, ' and $1') + ' on the right.', col: RED }; });
+  if (f.type === 'fightStart') startWipe(() => { UI.view = 'arena'; UI.banner = { slim: true, t: 1.4, max: 1.4, big: 'YOU GET UP', small: 'Drag to move. ' + R.moves.map(k => moveOf(G, k).name).join(', ').replace(/, ([^,]*)$/, ' and $1') + ' on the right.', col: RED }; if (prefs().wait) UI.paused = true; });
 }
 // ---------- end-of-fight and end-of-night beats ----------
 // The sim waits while these play; they only move pictures.
@@ -11307,7 +11416,7 @@ function startOutro(kind) {
     x: F ? F.bx : 0, y: F ? F.by : 0, face: F ? F.face : 1, sat: false };
   if (kind === 'won') UI.banner = { t: 2.4, max: 2.4, big: R.over ? 'ALL QUIET' : 'QUIET AGAIN', small: R.over ? 'Back to the armchair. Tea is cold.' : 'Back to the armchair. For now.', col: GOLD };
   else if (kind === 'clear') UI.banner = { t: 1.6, max: 1.6, big: 'ALL QUIET', small: 'Nobody reached the armchair.', col: GOLD };
-  else UI.banner = { t: 2.2, max: 2.2, big: 'YOU ARE DOWN', small: 'The heroes cheer. Badly, but they cheer.', col: RED };
+  else UI.banner = { t: 2.2, max: 2.2, y: arena && F && F.by > 5.5 ? 34 : 150, big: 'YOU ARE DOWN', small: 'The heroes cheer. Badly, but they cheer.', col: RED };
   if (UI.speed === 1 || kind !== 'won' || R.over) sfx(kind === 'lost' ? 'lose' : 'win'); else sfx('rise');
 }
 const FALL_T = 0.95;   // when his knees give
@@ -11346,6 +11455,8 @@ function render() {
   rect(0, 0, W, VIEW_H, INK);
   const ph = G.phase;
   if (ph === 'raid' && R) blended(() => { if (UI.view === 'arena') drawArena(); else drawWorld(false); }); else drawWorld(ph === 'build' || ph === 'scout');
+  // nobody in the top row hides the purse, and nobody peeps over a full page
+  if (ph === 'report' && !UI.mapPeek || ph === 'scout' && !UI.mapPeek || ['party', 'plans', 'book', 'did'].includes(UI.overlay)) { rect(0, 0, W, HUD_H, INK); drawHUD(); } else drawPurse();
   drawPanelBg(ph === 'raid' || ph === 'report');
   if (ph === 'scout') { if (!UI.mapPeek) drawPartyBox(G.special ? 'Special' : 'Night ' + (G.night + 1) + ' - the party'); scoutPanel(); }
   else if (ph === 'build') { if (UI.overlay === 'plans') { drawPlans(); plansPanel(); } else buildPanel(); if (UI.overlay === 'party') { BTN.push({ x: 0, y: HUD_H, w: GRID_W, h: GH * TS, tap: () => { UI.overlay = null; } }); drawPartyBox('Tonight'); } }
@@ -11353,6 +11464,7 @@ function render() {
   else if (ph === 'report') { if (UI.overlay === 'replay' && UI.rp) { drawReplay(); replayPanel(); } else { if (!UI.mapPeek) drawReport(); reportPanel(); } }
   if (ph === 'raid') drawBanner();
   drawWipe();
+  if (UI.overlay === 'did' && ph === 'report' && G.report && G.report.did) drawDid();
   if (UI.overlay === 'book') drawBook();
   if (UI.overlay === 'perk' && G.offer) drawPerkPick();
   if (UI.overlay === 'up') drawUpgrade();
@@ -11361,6 +11473,8 @@ function render() {
   if (UI.overlay === 'moves') drawMoves();
   if (UI.overlay === 'story') drawStoryPage();
   if (UI.overlay === 'menu') drawMenu();
+  if (UI.overlay === 'set') { drawSettings(() => { UI.overlay = 'menu'; }); return; }
+  if (UI.overlay === 'rethink') drawConfirm('Stop this raid and change the dungeon?', rethink, 'Change it', 'Fight on');
   if (UI.overlay === 'restart') drawConfirm('Restart the whole chapter?', () => { restartChapter(G); R = null; UI.overlay = null; UI.hintKey = ''; setPhase('scout'); say('Chapter restarted.', MIST); }, 'Restart', 'Keep going');
   if (UI.overlay === 'leave') drawConfirm('Go to the title? This raid starts again.', goTitle, 'Leave', 'Stay');
   drawStrip();
@@ -11979,7 +12093,7 @@ function noteSpecial(c) {
 function specialSave() { const s = readJson(SAVE_KEY(SPECIAL_SLOT), null); return s && s.game && s.game.special && s.game.special.day === today() ? s.game : null; }
 function specialButton(x, y, w) {
   const d = daily(), done = d.day === today(), st = streakNow();
-  button(x, y, w, 42, ['Tonight\'s special', done ? 'Score ' + d.score : specialSave() ? 'Go on' : st ? 'Streak ' + st : 'New every day'], { col: done ? MIST : GOLD, tap: () => { UI.slotMenu = { k: SPECIAL_SLOT, special: true }; } });
+  button(x, y, w, 48, ['Tonight\'s special', done ? 'Score ' + d.score : specialSave() ? 'Go on' : st ? 'Streak ' + st : 'New every day'], { col: done ? MIST : GOLD, tap: () => { UI.slotMenu = { k: SPECIAL_SLOT, special: true }; } });
 }
 function drawSpecialMenu() {
   put(SI.dither, 0, 0);
@@ -12203,6 +12317,152 @@ function drawTenants() {
   });
 }
 
+// ---------- settings ----------
+const PREFS_KEY = 'bossishome.prefs', VOLS = [0, 0.35, 0.65, 1];
+let PREFS = null;
+function prefs() {
+  if (!PREFS) { const p = readJson(PREFS_KEY, {}), n = (v, a, b, d) => Number.isInteger(v) && v >= a && v <= b ? v : d; PREFS = { snd: n(p.snd, 0, 3, 3), mus: n(p.mus, 0, 3, 3), shake: n(p.shake, 0, 1, 1), nums: n(p.nums, 0, 1, 1), buzz: n(p.buzz, 0, 1, 1), wait: n(p.wait, 0, 1, 0), speed: [1, 2, 4].includes(p.speed) ? p.speed : 1 }; }
+  return PREFS;
+}
+function setPref(k, v) { prefs()[k] = v; storeSet(PREFS_KEY, JSON.stringify(PREFS)); }
+const canBuzz = () => window.BIHAndroid ? !!window.BIHAndroid.buzz : !!navigator.vibrate;
+function buzz(n) {   // 0: a tick, 1: a knock
+  if (!prefs().buzz || !canBuzz()) return;
+  try { if (window.BIHAndroid) window.BIHAndroid.buzz(n); else navigator.vibrate(n ? 35 : 12); } catch (e) {}
+}
+function setSpeed(s) { UI.speed = s; UI.paused = false; if (prefs().speed !== s) setPref('speed', s); }
+function pips(x, y, n, max, col) { for (let k = 0; k < max; k++) { rect(x + k * 9, y, 7, 7, INK); rect(x + k * 9 + 1, y + 1, 5, 5, k < n ? col : NIGHT); } }
+function drawSettings(close) {
+  put(SI.dither, 0, 0);
+  const P = prefs(), bw = 372, bh = 200, x = Math.floor((W - bw) / 2), y = 32;
+  BTN.push({ x: 0, y: 0, w: W, h: VIEW_H, label: 'Outside', tap: () => {} });
+  drawPlate('frame', x, y, bw, bh, framePlate); bigText('SETTINGS', x + 16, y + 12, GOLD, null, WINE);
+  const cw = 168, onOff = (k, name, ic, note) => ({ name, ic, note, val: P[k] ? 'On' : 'Off', on: P[k], tap: () => { setPref(k, P[k] ? 0 : 1); if (k === 'buzz') buzz(1); } });
+  const L = [
+    { name: 'Sound', ic: SND.muted || !P.snd ? 'mute' : 'sound', lv: SND.muted ? 0 : P.snd, tap: () => { const v = SND.muted ? 1 : (P.snd + 1) % 4; if (v) setPref('snd', v); if (SND.muted === !!v) toggleMute(); } },
+    { name: 'Music', ic: 'note', lv: MUS.on ? P.mus : 0, tap: () => { const v = MUS.on ? (P.mus + 1) % 4 : 1; if (v) setPref('mus', v); if (MUS.on !== !!v) toggleMusic(); } },
+    onOff('shake', 'Screen shake', 'boot'), onOff('nums', 'Damage numbers', 'claw'),
+    onOff('wait', 'Pause before fights', 'pause')];
+  if (canBuzz()) L.push(onOff('buzz', 'Vibration', 'phone'));
+  L.forEach((o, k) => {
+    const bx = x + 14 + (k % 2) * (cw + 8), by = y + 34 + Math.floor(k / 2) * (BH + 3);
+    button(bx, by, cw, BH, null, { tap: o.tap }); BTN[BTN.length - 1].label = o.name;
+    const by0 = by; { const d = heldAt(bx, by, cw) ? 1 : 0; icon(o.ic, bx + 10, by0 + d + 13, o.lv === 0 || o.on === 0 ? DUSK : GOLD); text(o.name, bx + 26, by0 + d + 13, BONE); }
+    if (o.lv != null) pips(bx + cw - 37, by + 14, o.lv, 3, GREEN); else text(o.val, bx + cw - 11, by + 13, o.on ? GREEN : DUSK, 'right');
+  });
+  button(x + 14, y + bh - BH - 9, bw - 28, BH, 'Done', { col: GOLD, primary: true, tap: close });
+}
+// ---------- calling back the fallen ----------
+function rebuyOffer() {   // what one tap would bring back, and for how much
+  const left = fallenLeft(G); if (!left.length) return null;
+  const key = G.slot + ':' + JSON.stringify(left) + G.perks.join() + ':' + G.gold + ':' + G.night + ':' + Object.keys(G.items).join();
+  if (UI.rebuyKey !== key) { UI.rebuyKey = key; UI.rebuyIs = buildPlan(G, { items: left }, true); }
+  return Object.assign({ n: left.length }, UI.rebuyIs);
+}
+function rebuy() {
+  const o = rebuyOffer(); if (!o) return;
+  if (!o.changed) { sfx('no'); say(o.poor ? 'Not enough gold to call them back.' : 'Their places are taken.', RED); return; }
+  const q = buildPlan(G, { items: fallenLeft(G) }); routesDirty(); sfx('place'); buzz(0); UI.sel = null;
+  say(q.placed + (q.placed === 1 ? ' monster is' : ' monsters are') + ' back for ' + q.cost + 'G.' + (q.poor ? ' No gold for ' + q.poor + '.' : ''), GOLD, 4);
+}
+function drawFallen() {   // a small skull where each of them stood
+  if (G.phase === 'build') for (const [i] of fallenLeft(G)) { icon('skull', ix(i) * TS + 7, HUD_H + iy(i) * TS + 8, DUSK); }
+}
+function doRedo() { if (redo(G)) { routesDirty(); UI.menu = null; UI.move = null; sfx('place'); say('Done again.', MIST, 1.2); } else { sfx('no'); say('Nothing to redo.', MIST, 1.2); } }
+// a small tool: picture above, word below
+function toolButton(x, y, w, h, label, ic, o) {
+  button(x, y, w, h, null, o); BTN[BTN.length - 1].label = label;
+  const wide = textW(label) <= w - 2, off = heldAt(x, y, w) ? 1 : 0, col = o.disabled ? DUSK : o.on ? GOLD : BONE;
+  icon(ic, x + Math.floor((w - 9) / 2), y + off + (wide ? 5 : Math.floor((h - 9) / 2)), o.disabled ? DUSK : o.icol != null ? o.icol : col);
+  if (wide) text(label, x + w / 2, y + h - 15 + off, col, 'center', null, true);
+}
+// ---------- what a trap did last night, or tonight ----------
+function didOf(i, it) { const q = G.phase === 'raid' && R ? R.did[i] : G.last && G.last.ch === chapterOf(G.night) && (G.last.mix || 0) === mixOf(G) && G.last.did && G.last.did[i]; return q && q[0] === it.t ? q : null; }
+function didLine(i, it) {
+  const now = G.phase === 'raid', q = didOf(i, it);
+  if (q) return (now ? 'Tonight: ' : 'Last night: ') + q[1] + ' damage' + (q[2] ? ', ' + q[2] + ' down' : '') + '.';
+  if (now) return 'Tonight: no damage yet.';
+  return G.last && G.last.did && (G.last.items || []).some(q => q[0] === i && q[1] === it.t) && G.last.ch === chapterOf(G.night) ? 'Last night: no damage.' : null;
+}
+function itemCard(i, x, y, w) {   // the head of a trap's menu: picture, name, level and figures
+  const it = G.items[i], D = ITEMS[it.t], pic = w >= 140, tx = x + (pic ? 38 : 5);
+  rect(x + 1, y, w - 1, 68, INK); rect(x + 1, y + 67, w - 1, 1, NIGHT);
+  if (pic) { rect(x + 5, y + 5, 28, 28, NIGHT); frame(x + 5, y + 5, 28, 28, it.lvl >= 3 ? GOLD : SLATE); itemPicSmall(it.t, x + 7, y + 7); }
+  const nm = wrap(it.lvl >= 3 ? itemName(it) : D.name, w - (tx - x) - 4); text(nm[0], tx, y + 6, it.lvl >= 3 ? GOLD : BONE);
+  if (nm[1]) text(nm[1], tx, y + 6 + LH, GOLD); else if (it.lvl === 2) text(D.ch[it.ch].name, tx, y + 6 + LH, GOLD); else text('Level ' + (it.lvl + 1), tx, y + 6 + LH, MIST);
+  if (pic) pips(tx, y + 6 + 2 * LH, it.lvl + 1, topLvl(G, it.t) + 1, GOLD);
+  const P = shownStats(it), ks = Object.keys(STATS).filter(k => P[k] != null).slice(0, 2);
+  if (!pic) {   // narrow phones: one figure a line, last night in pictures
+    const q = didOf(i, it); let yy = y + 31;
+    for (const k of ks) { const a = STATS[k][0] + ' '; text(statText(k, P[k]), x + w - 5, yy, BONE, 'right'); text(a, x + 5, yy, DUSK); yy += LH + 1; }
+    if (q) { let sx = x + 5; icon('claw', sx, y + 55, ORANGE); sx += 12; sx += text(q[1], sx, y + 55, BONE) + 8; if (q[2]) { icon('skull', sx, y + 55, RED); text(q[2], sx + 12, y + 55, BONE); } } else if (didLine(i, it)) text('No damage yet', x + 5, y + 55, DUSK);
+    return;
+  }
+  let sx = x + 5; for (const k of ks) { const s = STATS[k][0] + ' ', v = statText(k, P[k]); if (sx + textW(s + v) > x + w - 3) break; sx += text(s, sx, y + 41, DUSK) + 1; sx += text(v, sx, y + 41, BONE) + 9; }
+  const d = didLine(i, it); if (d) text(wrap(d, w - 8)[0], x + 5, y + 54, didOf(i, it) ? GREEN : DUSK);
+}
+function itemPicSmall(t, x, y) {
+  if (t === 'wall') { put(itemIcon(t), 0, 0, 24, 14, x, y, 24, 14); put(SI.chapter[chapterOf(G.night)].face, 0, 0, 24, 9, x, y + 14, 24, 9); } else put(itemIcon(t), x, y);
+}
+function drawDid() {   // the page behind the report
+  const rep = G.report, all = rep.did || [], did = all.filter(q => q[2] > 0), idle = all.filter(q => !q[2]), you = rep.byBoss || [0, 0];
+  let y = box('Who did the work');
+  const rows = did.map(q => ({ t: q[0], name: ITEMS[q[0]].name + (q[1] > 1 ? ' x' + q[1] : ''), d: q[2], k: q[3] }));
+  if (you[0] > 0) rows.push({ name: 'You', d: you[0], k: you[1] }); rows.sort((a, b) => b.d - a.d);
+  const sum = rows.reduce((a, r) => a + r.d, 0) || 1, top = rows.length ? rows[0].d : 1, room = HUD_H + GH * TS - 34 - y, two = rows.length * 25 > room, rh = two ? Math.min(26, Math.floor(room / Math.ceil(rows.length / 2))) : 26, cw = two ? 194 : 384;
+  if (!rows.length) text('Nobody got hurt. It was that kind of night.', 12, y + 4, MIST);
+  rows.forEach((r, k) => {
+    const x = 12 + (two ? (k % 2) * cw : 0), yy = y + (two ? Math.floor(k / 2) : k) * rh, nx = x + 30, right = x + cw - 8;
+    rect(x, yy, 24, rh - 2, NIGHT);
+    if (r.t) clipped(x, yy, 24, rh - 2, () => itemPicSmall(r.t, x, yy + Math.min(0, Math.floor((rh - 26) / 2)))); else icon('skull', x + 7, yy + Math.floor((rh - 11) / 2), RED);
+    text(r.name, nx, yy + 1, r.t ? BONE : RED); const s = r.d + (r.k ? ', ' + r.k + ' down' : ''); text(two ? r.d + (r.k ? ' / ' + r.k : '') : s + '  ' + Math.round(100 * r.d / sum) + '%', right, yy + 1, k ? MIST : GOLD, 'right');
+    const bw = right - nx; rect(nx, yy + 12, bw, 7, INK); rect(nx + 1, yy + 13, bw - 2, 5, NIGHT); const f = Math.max(2, Math.round((bw - 2) * r.d / top)); rect(nx + 1, yy + 13, f, 5, k ? BROWN : ORANGE); rect(nx + 1, yy + 13, f, 1, k ? ORANGE : GOLD);
+  });
+  const yb = HUD_H + GH * TS - 30; rect(9, yb - 4, GRID_W - 18, 1, NIGHT);
+  const help = { wall: 1, water: 1, oil: 1, pusher: 1, web: 1 }, lazy = idle.filter(q => !help[q[0]]).map(q => ITEMS[q[0]].name.toLowerCase()), aid = idle.filter(q => help[q[0]]).map(q => ITEMS[q[0]].name.toLowerCase());
+  const l = wrap((lazy.length ? 'Hurt nobody: ' + lazy.join(', ') + '. ' : '') + (aid.length ? 'Only got in the way: ' + aid.join(', ') + '.' : '') || 'Everything you built earned its keep.', GRID_W - 26); text(l[0], 12, yb, MIST); if (l[1]) text(l[1], 12, yb + LH, MIST);
+}
+// ---------- keeping an eye on somebody during a raid ----------
+function watched() { return R && UI.watch != null ? R.units.find(u => u.id === UI.watch && !u.gone && (!u.dead || u.reviveT > 0) && (u.k === 'm' || u.spawned && u.st !== 'throne')) || null : null; }
+function watch(u) { UI.watch = UI.watch === u.id ? null : u.id; UI.info = null; }
+function tapRaid(x, y) {   // the figure under the finger first, then the trap
+  let best = null, bd = 17;
+  for (const u of R.units) { if (u.dead || u.gone || u.k === 'h' && (!u.spawned || u.st === 'throne')) continue; const d = Math.hypot((u.x + u.ox) * TS - x, HUD_H + (u.y + u.oy) * TS - 5 - y); if (d < bd) { bd = d; best = u; } }
+  if (best) { watch(best); sfx('tap'); return; }
+  UI.watch = null; const i = itemTileNear(x, y);
+  if (i >= 0 && G.items[i]) { showItemInfo(G.items[i]); UI.info.l2 = didLine(i, G.items[i]); UI.info.c2 = didOf(i, G.items[i]) ? GREEN : MIST; UI.info.at = i; sfx('tap'); }
+}
+function watchLines(u) {
+  const s = u.s, st = [];
+  if (s.trap > 0) st.push('stuck'); if (s.frozen > 0) st.push('frozen'); if (s.stun > 0) st.push('stunned'); if (s.burn > 0) st.push('on fire'); if (s.poison > 0) st.push('poisoned'); if (s.bleed > 0) st.push('bleeding'); if (s.slow > 0) st.push('slowed'); if (s.wet > 0) st.push('wet'); if (s.distract > 0) st.push('distracted'); if (u.flee) st.push('running away');
+  const hp = Math.max(0, Math.ceil(u.hp)) + ' of ' + Math.round(u.maxHp) + ' HP';
+  if (u.k === 'm') return [[ITEMS[u.type].name + ': ' + hp + ', ' + Math.round(u.atk) + ' attack.', BONE], [st.length ? 'Now ' + st.join(', ') + '.' : 'On duty.', st.length ? ORANGE : MIST]];
+  const tr = u.nem ? 'Sworn enemy.' : u.champ ? CHAMPIONS[u.champ].desc : TRAITS[u.trait] ? TRAITS[u.trait].name + '. ' + TRAITS[u.trait].desc : '';
+  return [[u.name + ', ' + HEROES[u.cls].name.toLowerCase() + ': ' + hp + ', ' + Math.round(u.atk) + ' attack.', u.nem ? RED : u.champ ? GOLD : BONE], [st.length ? 'Now ' + st.join(', ') + '.' : tr, st.length ? ORANGE : MIST]];
+}
+function drawWatch() {
+  if (UI.info && UI.info.at != null && G.items[UI.info.at]) frame(ix(UI.info.at) * TS, HUD_H + iy(UI.info.at) * TS, TS, TS, GOLD);
+  const u = watched(); if (!u) return;
+  const [gx, gy] = unitSpot(u), x = Math.round(gx) - 4, y = Math.round(Math.max(HUD_H + 1, gy - 14)), w = 32, h = Math.round(gy) + 25 - y;
+  for (const [cx, cy, sx, sy] of [[x, y, 1, 1], [x + w, y, -1, 1], [x, y + h, 1, -1], [x + w, y + h, -1, -1]]) { rect(sx > 0 ? cx : cx - 7, sy > 0 ? cy : cy - 2, 7, 2, INK); rect(sx > 0 ? cx : cx - 2, sy > 0 ? cy : cy - 7, 2, 7, INK); rect(sx > 0 ? cx : cx - 6, sy > 0 ? cy : cy - 1, 6, 1, GOLD); rect(sx > 0 ? cx : cx - 1, sy > 0 ? cy : cy - 6, 1, 6, GOLD); }
+}
+// ---------- thinking again halfway through a raid ----------
+const canRethink = () => !G.special && !rule(G, 'strict') && !R.over;
+function rethink() {   // the save made when the raid began holds the dungeon as it was built
+  if (!R || !canRethink()) { UI.overlay = null; return; }
+  const k = G.slot, s = storeGet(SAVE_KEY(k)); let g = null; try { g = loadGame(JSON.parse(s)); } catch (e) {}
+  if (!g || g.phase !== 'raid' || g.night !== G.night) { UI.overlay = null; sfx('no'); say('That did not work.', RED); return; }
+  G = g; G.slot = k; G.stats.retries++; R = null; UI.paused = false; UI.watch = null; UI.view = 'dungeon'; UI.outro = null; UI.wipe = null; UI.banner = null; UI.hintKey = ''; setPhase('build'); say('Back to the plans. Same party, same gold.', MIST);
+}
+function rethinkButton(x, y, w, h) { button(x, y, w, h, 'Back to building', { icon: 'hammer', icol: GREEN, tap: () => { UI.overlay = 'rethink'; } }); }
+// ---------- how long the walk is ----------
+function drawWalkHUD(x, x1) {
+  const r = getRoutes().map(q => q.length - 1), s = r.join('+'), w = 14 + textW(s); if (x + w > x1) return x;
+  icon('boot', x, 5, MIST); text(s, x + 13, 6, BONE);
+  BTN.push({ x: x - 4, y: 0, w: w + 8, h: HUD_H, label: 'Walk', tap: () => { UI.info = { l1: r.length > 1 ? 'Their walk: ' + r.join(' and ') + ' steps, one for each door.' : 'Their walk: ' + r[0] + ' steps to your armchair.', l2: 'Longer is better. Walls make them go round.', t: 5 }; } });
+  return x + w + 8;
+}
+
 // ============================================================
 // Saves: three slots in localStorage, autosaved after every phase.
 // Export and import as text. The game still runs when storage is not available.
@@ -12217,7 +12477,7 @@ function storeGet(k) {
 function storeSet(k, v) { STORE.mem[k] = v; try { window.localStorage.setItem(k, v); delete STORE.unsaved[k]; STORE.ok = true; return true; } catch (e) { STORE.unsaved[k] = 1; STORE.ok = false; return false; } }
 function storeDel(k) { delete STORE.mem[k]; delete STORE.unsaved[k]; try { window.localStorage.removeItem(k); } catch (e) { STORE.ok = false; } }
 
-function serialize(c) { const o = Object.assign({}, c); delete o.undo; delete o.slot; return JSON.stringify({ v: SAVE_V, at: Date.now(), game: o }); }
+function serialize(c) { const o = Object.assign({}, c); delete o.undo; delete o.redo; delete o.slot; return JSON.stringify({ v: SAVE_V, at: Date.now(), game: o }); }
 // Accepts a parsed save of this or an older version; throws a short reason otherwise.
 function loadGame(d) {
   if (!d || typeof d !== 'object' || !d.game || typeof d.v !== 'number') throw new Error('That is not a save.');
@@ -12225,7 +12485,6 @@ function loadGame(d) {
   const g = d.game;
   if (typeof g.night !== 'number' || !g.items || typeof g.items !== 'object' || !g.mem || !Array.isArray(g.mem.counters) || typeof g.seed !== 'number')
     throw new Error('That save is damaged.');
-  for (const k in g.items) if (!g.items[k] || !ITEMS[g.items[k].t]) { if (g.items[k]) g.gold += g.items[k].spent || 0; delete g.items[k]; }
   fillDefaults(g);
   if (d.v < 3 && g.night >= 24) {   // the house grew an attic after night 24: pack everything away and start the next floor fresh
     for (const k in g.items) g.gold += g.items[k].spent || 0;
@@ -12235,16 +12494,16 @@ function loadGame(d) {
   if (['scout', 'build', 'raid', 'report', 'ending'].indexOf(g.phase) < 0) g.phase = 'scout';
   if (g.phase === 'report' && !g.report) g.phase = 'scout';
   if (!g.party || !g.party.length) startMorning(g);
-  const good = s => { try { const o = JSON.parse(s); return !!(o && o.items && o.mem && typeof o.night === 'number'); } catch (e) { return false; } };
+  const good = s => { try { const o = JSON.parse(s); return !!(o && o.items && o.mem && typeof o.night === 'number' && Array.isArray(o.mem.counters) && Array.isArray(o.party) && o.party.length && o.party.every(h => h && HEROES[h.cls])); } catch (e) { return false; } };
   if (!good(g.morning)) g.morning = snapshot(g);
   if (!good(g.chapterSnap)) g.chapterSnap = g.morning;
   g.rules = Array.isArray(g.rules) ? g.rules.filter(k => RULES[k]) : [];
-  g.v = SAVE_V; g.undo = [];
+  g.v = SAVE_V; g.undo = []; g.redo = [];
   return g;
 }
 function slotInfo(k) {
   const s = storeGet(SAVE_KEY(k)); if (!s) return null;
-  try { const d = JSON.parse(s), g = d.game; return { night: g.night, lvl: g.lvl || 1, endless: !!g.endless, stars: g.stars || 0, boss: whoOf(g), pts: rulePts(g.rules), mix: !!g.mix, phase: g.phase, at: d.at || 0 }; }
+  try { const d = JSON.parse(s), g = d.game; if (!Number.isInteger(g.night) || g.night < 0) return { broken: true }; return { night: g.night, lvl: g.lvl || 1, endless: !!g.endless, stars: g.stars || 0, boss: whoOf(g), pts: rulePts(g.rules), mix: !!g.mix, phase: g.phase, at: d.at || 0 }; }
   catch (e) { return { broken: true }; }
 }
 let lastSaveT = 0, lastSaved = '';
@@ -12292,7 +12551,7 @@ function importText(k, txt) {
   let d;
   try { d = JSON.parse(decodeURIComponent(escape(atob(m[3])))); } catch (e) { throw new Error('That save text is damaged.'); }
   const g = loadGame(d);
-  g.stored = storeSet(SAVE_KEY(k), JSON.stringify({ v: SAVE_V, at: Date.now(), game: Object.assign({}, g, { undo: undefined, slot: undefined }) }));
+  g.stored = storeSet(SAVE_KEY(k), JSON.stringify({ v: SAVE_V, at: Date.now(), game: Object.assign({}, g, { undo: undefined, redo: undefined, slot: undefined }) }));
   return g;
 }
 
@@ -12368,7 +12627,7 @@ function showImport(k) {
 window.addEventListener('pagehide', saveNow);
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
 
-buildArt(); resize(); requestAnimationFrame(loop);
+UI.speed = prefs().speed; buildArt(); resize(); requestAnimationFrame(loop);
 
 </script>
 </body>
