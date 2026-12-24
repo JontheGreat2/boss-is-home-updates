@@ -18,7 +18,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
 <div id="inset"></div>
 <canvas id="game" width="484" height="264"></canvas>
 <script>
-const GAME_V = 30;
+const GAME_V = 31;
 'use strict';
 // ============================================================
 // THE BOSS IS HOME — data tables (balance lives here)
@@ -9517,6 +9517,10 @@ function moveStat(k) {   // what it does tonight, perks counted, in a few words
   return { cleave: cleaveDmg(G) + ' damage', slam: slamDmg(G) + (p('aftershock') ? '+' + slamDmg(G) : '') + ' and stun', summon: (p('sink') ? 3 : 2) + ' ' + minions(G), roar: roarDmg(G) + ' and push',
     tea: teaDmg(G) + ' and slow', breath: { demon: 'Burning', count: 'Heals you', lich: 'Slows' }[whoOf(G)], swoop: swoopDmg(G) + (p('updraft') ? ' and stun' : ' damage') }[k];
 }
+function moveLabels(k, room) {   // name and figures, in the longest wording that fits the button
+  const st = moveStat(k), n = parseInt(st, 10), nm = moveOf(G, k).name, first = L => L.find(t => textW(t) <= room) || L[L.length - 1];
+  return [first([nm, k === 'summon' ? 'Summon' : nm.split(' ').pop()]), first([st, st.replace(' and ', ' '), k === 'summon' ? 'Calls ' + n : st.replace(' damage', ' dmg'), st.split(' ')[0]])];
+}
 function moveSays(k) {   // the same in a full sentence
   const p = q => perk(G, q), burn = BAL.burnDps * BAL.burnTime * (p('sauce') ? 2 : 1);
   return { cleave: 'Deals ' + cleaveDmg(G) + ' damage' + (p('hotclaws') ? ' and sets them on fire' : p('untrimmed') ? ' and makes them bleed' : ''), slam: 'Deals ' + slamDmg(G) + (p('aftershock') ? ' damage twice' : ' damage') + ' and stuns for ' + BAL.slamStun + 's', summon: (p('sink') ? 3 : 2) + ' ' + minions(G) + ' with ' + ((tenant(G).summon || {}).hp || (p('overfed') ? 35 : BAL.summonHp)) + ' HP each',
@@ -9559,7 +9563,7 @@ function moveButton(k, x, y, w, h) {   // the big buttons in the fight
   if (c > 0) ctx.drawImage(dim, 0, 0, S2, c, ix0, iy0, s, c / 2);          // colour climbs back up as it recharges
   if (c < S2) ctx.drawImage(off ? dim : full, 0, c, S2, S2 - c, ix0, iy0 + c / 2, s, (S2 - c) / 2);
   if (cut) rect(ix0, iy0 + c / 2, s, 1, GOLD);
-  if (wide) { const tx = ix0 + s + 6; text(moveOf(G, k).name, tx, y + h / 2 - 11, name, null, null, true); const st = moveStat(k), fit = tx + textW(st) <= x + w - 5 ? st : st.replace(' and ', ' '); text(cd > 0 ? Math.ceil(cd) + 's' : tx + textW(fit) <= x + w - 5 ? fit : /skel/.test(fit) ? 'Calls ' + parseInt(fit, 10) : fit.replace(' damage', ''), tx, y + h / 2 + 2, cd > 0 ? MIST : ready ? BONE : MIST); }
+  if (wide) { const tx = ix0 + s + 6; const [nm, st] = moveLabels(k, x + w - 5 - tx); text(nm, tx, y + h / 2 - 11, name, null, null, true); text(cd > 0 ? Math.ceil(cd) + 's' : st, tx, y + h / 2 + 2, cd > 0 ? MIST : ready ? BONE : MIST); }
   else { text(moveOf(G, k).name, x + w / 2, y + h - 12, name, 'center', INK); if (cd > 0) text(Math.ceil(cd) + 's', x + w / 2, iy0 + s / 2 - 5, BONE, 'center', INK); }
 }
 // ---------- what the new attacks look like in the room ----------
@@ -12436,7 +12440,7 @@ function watchLines(u) {
   const s = u.s || {}, st = [];   // monsters keep no list of ailments
   if (s.trap > 0) st.push('stuck'); if (s.frozen > 0) st.push('frozen'); if (s.stun > 0) st.push('stunned'); if (s.burn > 0) st.push('on fire'); if (s.poison > 0) st.push('poisoned'); if (s.bleed > 0) st.push('bleeding'); if (s.slow > 0) st.push('slowed'); if (s.wet > 0) st.push('wet'); if (s.distract > 0) st.push('distracted'); if (u.flee) st.push('running away');
   const hp = Math.max(0, Math.ceil(u.hp)) + ' of ' + Math.round(u.maxHp) + ' HP';
-  if (u.k === 'm') return [[ITEMS[u.type].name + ': ' + hp + ', ' + Math.round(u.atk) + ' attack.', BONE], [st.length ? 'Now ' + st.join(', ') + '.' : 'On duty.', st.length ? ORANGE : MIST]];
+  if (u.k === 'm') return [[ITEMS[u.type].name + ': ' + hp + ', ' + Math.round(u.atk) + ' attack.', BONE], [u.dead ? 'Down. Back in ' + Math.ceil(u.reviveT) + 's.' : st.length ? 'Now ' + st.join(', ') + '.' : 'On duty.', st.length ? ORANGE : MIST]];
   const tr = u.nem ? 'Sworn enemy.' : u.champ ? CHAMPIONS[u.champ].desc : TRAITS[u.trait] ? TRAITS[u.trait].name + '. ' + TRAITS[u.trait].desc : '';
   return [[u.name + ', ' + HEROES[u.cls].name.toLowerCase() + ': ' + hp + ', ' + Math.round(u.atk) + ' attack.', u.nem ? RED : u.champ ? GOLD : BONE], [st.length ? 'Now ' + st.join(', ') + '.' : tr, st.length ? ORANGE : MIST]];
 }
