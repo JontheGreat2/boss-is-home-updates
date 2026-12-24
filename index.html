@@ -18,7 +18,7 @@ html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
 <div id="inset"></div>
 <canvas id="game" width="484" height="264"></canvas>
 <script>
-const GAME_V = 29;
+const GAME_V = 30;
 'use strict';
 // ============================================================
 // THE BOSS IS HOME — data tables (balance lives here)
@@ -9559,7 +9559,7 @@ function moveButton(k, x, y, w, h) {   // the big buttons in the fight
   if (c > 0) ctx.drawImage(dim, 0, 0, S2, c, ix0, iy0, s, c / 2);          // colour climbs back up as it recharges
   if (c < S2) ctx.drawImage(off ? dim : full, 0, c, S2, S2 - c, ix0, iy0 + c / 2, s, (S2 - c) / 2);
   if (cut) rect(ix0, iy0 + c / 2, s, 1, GOLD);
-  if (wide) { const tx = ix0 + s + 6; text(moveOf(G, k).name, tx, y + h / 2 - 11, name, null, null, true); text(cd > 0 ? Math.ceil(cd) + 's' : moveStat(k), tx, y + h / 2 + 2, cd > 0 ? MIST : ready ? BONE : MIST); }
+  if (wide) { const tx = ix0 + s + 6; text(moveOf(G, k).name, tx, y + h / 2 - 11, name, null, null, true); const st = moveStat(k), fit = tx + textW(st) <= x + w - 5 ? st : st.replace(' and ', ' '); text(cd > 0 ? Math.ceil(cd) + 's' : tx + textW(fit) <= x + w - 5 ? fit : /skel/.test(fit) ? 'Calls ' + parseInt(fit, 10) : fit.replace(' damage', ''), tx, y + h / 2 + 2, cd > 0 ? MIST : ready ? BONE : MIST); }
   else { text(moveOf(G, k).name, x + w / 2, y + h - 12, name, 'center', INK); if (cd > 0) text(Math.ceil(cd) + 's', x + w / 2, iy0 + s / 2 - 5, BONE, 'center', INK); }
 }
 // ---------- what the new attacks look like in the room ----------
@@ -10636,7 +10636,7 @@ function buildPanel() {
     ['Redo', 'redo', { tap: doRedo, disabled: !(G.redo && G.redo.length) }],
     ['Paint', 'brush', { on: UI.paint, icol: UI.paint ? GOLD : GREEN, tap: () => { UI.sell = false; UI.paint = !UI.paint; say(UI.paint ? (UI.sel ? 'Paint on. Swipe the floor to buy.' : 'Paint on. Pick an item, then swipe.') : 'Paint off.', MIST, 2.5); },
       long: () => { UI.info = { l1: 'Paint: buy one on every tile you swipe across.', l2: 'One undo takes back the whole swipe.', t: 5 }; } }],
-    ['Sell', 'coin', { on: UI.sell, icol: UI.sell ? RED : GOLD, tap: () => { UI.sell = !UI.sell; UI.sel = null; UI.info = null; say(UI.sell ? 'Selling. Tap or swipe what should go.' : 'Selling off.', UI.sell ? ORANGE : MIST, 2.5); },
+    ['Sell', 'coin', { on: UI.sell, icol: UI.sell ? RED : GOLD, tap: () => { UI.sell = !UI.sell; UI.paint = false; UI.sel = null; UI.info = null; say(UI.sell ? 'Selling. Tap or swipe what should go.' : 'Selling off.', UI.sell ? ORANGE : MIST, 2.5); },
       long: () => { UI.info = { l1: 'Sell: everything you tap or swipe across goes.', l2: 'One undo brings the whole swipe back.', t: 5 }; } }]];
   const tw = Math.floor(w0 / 4), bw = Math.max(tw, 30); T.forEach(([l, ic, o], k) => toolButton(bx0 + k * tw, cy1, k === 3 ? w0 - 3 * tw : tw, NH, l, ic, o));
   toolButton(bx0, cy2, bw, NH, 'Book', 'book', { on: UI.overlay === 'book', icol: ORANGE, tap: toggleBook });
@@ -11224,7 +11224,7 @@ function slotCard(k, x, y, w, h, last) {   // the card goes on with that house; 
   button(x, y, cw, h, null, { primary: last, tap: () => openSlot(k) }); BTN[BTN.length - 1].label = 'Slot ' + (k + 1) + ' Continue';
   const off = heldAt(x, y, cw) ? 1 : 0, tx = x + 10; icon('play', tx - 1, y + 8 + off, last ? GOLD : BONE);
   text('Night ' + (i.night + 1), tx + 14, y + 9 + off, last ? GOLD : BONE, null, null, true);
-  text(ch, tx, y + 22 + off, MIST); if (textW(ch) + textW('Lv' + i.lvl) + 24 < cw) text('Lv' + i.lvl, x + cw - 9, y + 22 + off, GOLD, 'right'); const bw = cw - 20, f = i.endless ? bw : Math.round(bw * i.night / NIGHTS.length); rect(tx, y + 36 + off, bw, 4, INK); rect(tx, y + 37 + off, bw, 2, NIGHT); rect(tx, y + 37 + off, f, 2, i.endless ? PLUM : ORANGE);
+  text(ch, tx, y + 22 + off, MIST); const lv = 'Lv' + i.lvl; text(lv, x + cw - 9, y + 34 + off, GOLD, 'right'); const bw = cw - 25 - textW(lv), f = i.endless ? bw : Math.round(bw * i.night / NIGHTS.length); rect(tx, y + 36 + off, bw, 4, INK); rect(tx, y + 37 + off, bw, 2, NIGHT); rect(tx, y + 37 + off, f, 2, i.endless ? PLUM : ORANGE);
   button(x + cw, y, mw, h, null, { icon: 'menu', icol: MIST, tap: open }); BTN[BTN.length - 1].label = 'Slot ' + (k + 1);
 }
 function drawTitle() {
@@ -12433,7 +12433,7 @@ function tapRaid(x, y) {   // the figure under the finger first, then the trap
   if (i >= 0 && G.items[i]) { showItemInfo(G.items[i]); UI.info.l2 = didLine(i, G.items[i]); UI.info.c2 = didOf(i, G.items[i]) ? GREEN : MIST; UI.info.at = i; sfx('tap'); }
 }
 function watchLines(u) {
-  const s = u.s, st = [];
+  const s = u.s || {}, st = [];   // monsters keep no list of ailments
   if (s.trap > 0) st.push('stuck'); if (s.frozen > 0) st.push('frozen'); if (s.stun > 0) st.push('stunned'); if (s.burn > 0) st.push('on fire'); if (s.poison > 0) st.push('poisoned'); if (s.bleed > 0) st.push('bleeding'); if (s.slow > 0) st.push('slowed'); if (s.wet > 0) st.push('wet'); if (s.distract > 0) st.push('distracted'); if (u.flee) st.push('running away');
   const hp = Math.max(0, Math.ceil(u.hp)) + ' of ' + Math.round(u.maxHp) + ' HP';
   if (u.k === 'm') return [[ITEMS[u.type].name + ': ' + hp + ', ' + Math.round(u.atk) + ' attack.', BONE], [st.length ? 'Now ' + st.join(', ') + '.' : 'On duty.', st.length ? ORANGE : MIST]];
